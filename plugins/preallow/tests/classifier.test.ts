@@ -41,16 +41,10 @@ describe('tool.judge', () => {
 
   test('a tool whose verdict the engine keeps never reaches the judge', async ($, on) => {
     const w = world($, on);
-    for (const tool of ['SubagentHandback', 'ExitPlanMode']) {
-      w.classifier = { decision: 'deny', reason: `synthetic reason for ${tool}` };
-      expect(await toolJudge($, tool, {}, { tool_use_id: tool })).toEqual(w.classifier);
-    }
+    w.classifier = { decision: 'deny', reason: 'synthetic reason' };
+    expect(await toolJudge($, 'SubagentHandback', {})).toEqual(w.classifier);
     expect(w.modelCalls).toHaveLength(0);
-    const lines = await w.logged(2);
-    expect(lines.map((line) => [line.event, line.tool])).toEqual([
-      ['reserved', 'SubagentHandback'],
-      ['reserved', 'ExitPlanMode'],
-    ]);
+    expect((await w.logged(1))[0]).toMatchObject({ event: 'reserved', tool: 'SubagentHandback' });
   });
 
   test('a call run in the background never reaches the judge', async ($, on) => {

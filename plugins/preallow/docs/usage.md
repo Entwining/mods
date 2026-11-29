@@ -31,7 +31,7 @@ Claude Code settles these calls without asking auto mode's classifier, so the ju
 
 - Every call Claude Code does not ask auto mode's classifier about, which is most calls outside auto mode. Where another mode asks the classifier about a call, as plan mode can, the judge sees that call as in auto mode, and the mode still holds what it would hold, such as a change in plan mode.
 - Every call Claude Code allows or denies on its own, such as by a settings rule or a sandbox's auto-allow.
-- An `ask` from a settings rule, from a hook in your settings or another plugin, or from a setting's own check (the read block, `permissions.blockReadsOutsideWorkingDirectories`, which asks you rather than the classifier), and a question to you (`AskUserQuestion`).
+- An `ask` from a settings rule, from a hook in your settings or another plugin, or from a setting's own check (the read block, `permissions.blockReadsOutsideWorkingDirectories`, which asks you rather than the classifier), a question to you (`AskUserQuestion`), and a plan for your approval (`ExitPlanMode`).
 
 The judge is not asked about these calls, which keep the classifier's verdict:
 
@@ -42,7 +42,7 @@ The judge is not asked about these calls, which keep the classifier's verdict:
 - A Bash, PowerShell, or command-monitor call with a non-empty `allowed_domains` list: the classifier reviews the command and registers approved network grants; a hook allow approves the command without granting the hosts.
 - A call whose output the plugin redacted or withheld, or whose allow the engine rejected, when the same tool runs again with the same input.
 - A call the judge did not allow, when the agent makes it again with the same input, in the same directory and, for a subagent, with the same brief, before you write again. Judging it again could only repeat the review or undo the classifier's verdict with nothing new from you; once you have written, the call is judged again with your new words.
-- A tool whose verdict the engine keeps whatever a hook answers: a subagent's report to its parent (`SubagentHandback`), which only the classifier may allow, and a plan for your approval (`ExitPlanMode`), which waits for you. The judge is not asked, since its allow would be rejected or ignored.
+- A tool whose verdict the engine keeps whatever a hook answers: a subagent's report to its parent (`SubagentHandback`), which only the classifier may allow. The judge is not asked, since its allow would be rejected or ignored.
 
 ## Output it redacts
 

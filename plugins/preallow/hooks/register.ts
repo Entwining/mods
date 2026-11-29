@@ -12,9 +12,8 @@ const ESCALATION_MODEL = 'opus';
 const ESCALATION_EFFORT = 'medium';
 
 // Tools whose verdict the engine keeps whatever a hook answers: it ignores a
-// hook's allow of a subagent's handback, which only the classifier may allow,
-// and a plan waits for the person.
-const RESERVED_TOOLS = new Set(['SubagentHandback', 'ExitPlanMode']);
+// hook's allow of a subagent's handback, which only the classifier may allow.
+const RESERVED_TOOLS = new Set(['SubagentHandback']);
 
 // The fields of a verdict that name a decider other than the classifier:
 // another plugin's hook. Every field but the decision and its reason is
