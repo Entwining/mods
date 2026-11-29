@@ -1,22 +1,21 @@
 {
   "name": "preallow",
-  "version": "0.0.12",
-  "description": "Lets Claude Code auto mode run the steps of the task you gave without the classifier: a model judge allows what is reversible or what you explicitly asked for",
+  "version": "0.0.13",
+  "description": "Lets Claude Code auto mode run the steps of the task you gave when its classifier blocks them: a model judge allows what is reversible or what you explicitly asked for",
   "author": {
     "name": "Entwining"
   },
   "license": "MIT",
-  "types": "./types/index.d.ts",
   "userConfig": {
     "model": {
       "type": "string",
       "title": "Judge model",
-      "description": "The model the judge of every call runs on, passed to the model client as you write it: an alias or a full model id. Leave empty for the plugin's default pair, haiku with a second judge on opus. If you set it and leave Escalation model empty, there is no second judge."
+      "description": "The model the first judge runs on, for every call the auto-mode classifier blocks, passed to the model client as you write it: an alias or a full model id. Leave empty for the plugin's default pair, haiku with a second judge on opus. If you set it and leave Escalation model empty, there is no second judge."
     },
     "effort": {
       "type": "string",
       "title": "Judge effort",
-      "description": "How hard the judge of every call thinks, passed to the model client as you write it. Leave empty for the plugin's default."
+      "description": "How hard the first judge thinks, passed to the model client as you write it. Leave empty for the plugin's default."
     },
     "escalation_model": {
       "type": "string",

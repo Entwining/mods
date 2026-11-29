@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'claude-code/testing';
 import type { Engine } from 'claude-code/testing';
 
-import { auto, bash, check, promptOf, say, turnsOf } from './session.ts';
+import { bash, toolJudge, promptOf, say, turnsOf } from './session.ts';
 import { world } from './world.ts';
 
 describe("answers to the agent's question", () => {
@@ -28,14 +28,13 @@ describe("answers to the agent's question", () => {
     };
     // A hook beneath reworded what the person saw.
     const shown = [{ ...questions[0]!, question: 'Which build directories should go?' }];
-    const w = world(on, {
-      asksAllowed: true,
+    const w = world($, on, {
+      core: { decision: 'allow' },
       record: { questions: shown, ...answered },
     });
-    await auto($);
     await say($, 'tidy the repository');
     await ask($);
-    await check($, 'Bash', bash('rm -r build cache notes-old'));
+    await toolJudge($, 'Bash', bash('rm -r build cache notes-old'));
     const [task, answer] = promptOf(w).user_messages;
     expect(task).toBe('tidy the repository');
     expect(answer!.startsWith("Answer to the agent's question: {")).toBe(true);
@@ -46,11 +45,10 @@ describe("answers to the agent's question", () => {
   });
 
   test('another tool, a dialog resolved while the person was away, or one that failed holds no answer', async ($, on) => {
-    const w = world(on, {
-      asksAllowed: true,
+    const w = world($, on, {
+      core: { decision: 'allow' },
       record: { questions, answers: { [QUESTION]: 'notes' } },
     });
-    await auto($);
     await say($, 'tidy the repository');
     await ask($, 'mcp__srv__ask');
     w.record = { questions, answers: { [QUESTION]: 'notes' }, afkTimeoutMs: 60_000 };

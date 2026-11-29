@@ -1,18 +1,18 @@
 # preallow
 
-preallow lets Claude Code auto mode run task steps without its classifier when a model judge allows them. It requires Claude Code 2.1.308 or later.
+preallow lets Claude Code auto mode run task steps its classifier blocks when a model judge allows them. It requires Claude Code 2.1.326 or later.
 
-## Judge task steps
+## Judge what the classifier blocks
 
-The judge [applies one policy to every tool](docs/usage.md#what-the-judge-allows). It allows task steps that can be undone and irreversible effects you explicitly requested. Leaks, calls outside your task, and calls that violate your instructions stay with native approval.
+Claude Code's auto mode classifier decides each call first, and the calls it allows run as before. When it blocks a call or gives no verdict, the judge [applies one policy to every tool](docs/usage.md#what-the-judge-allows). It allows task steps that can be undone and irreversible effects you explicitly requested. Leaks, calls outside your task, and calls that violate your instructions keep the classifier's verdict.
 
 ## Keep native approval boundaries
 
-preallow never changes an `allow` or a `deny`. [Settings rules, other approval owners, and calls it cannot cover](docs/usage.md#what-it-leaves-to-native-approval) keep native approval. Disabling the plugin restores Claude Code's native flow.
+preallow never changes an `allow`, and it changes only a verdict the classifier gave. [Settings rules, other approval owners, and calls it cannot cover](docs/usage.md#what-it-leaves-to-native-approval) keep native approval. Disabling the plugin restores Claude Code's native flow.
 
 ## Redact credential-shaped output
 
-For calls it allowed, preallow [redacts credential-shaped values or withholds output it cannot redact](docs/usage.md#output-it-redacts). The scan can miss credentials and redact text that is not a credential. It does not scan calls Claude Code or the classifier allowed.
+For calls the judge allowed, preallow [redacts credential-shaped values or withholds output it cannot redact](docs/usage.md#output-it-redacts). The scan can miss credentials and redact text that is not a credential. It does not scan calls Claude Code or the classifier allowed.
 
 ## Configure the judges
 
@@ -28,8 +28,8 @@ Start a new session after installing or updating. Third-party marketplace plugin
 
 ## Know the limits
 
-Managed Claude Code setups can [keep every call from reaching the judge](docs/usage.md#what-it-leaves-to-native-approval). The judge can lose earlier instructions, and output delivered later can escape the scan. The [known gaps](docs/usage.md#known-gaps) describe these limits and the scan's misses and false positives.
+The judge can lose earlier instructions, and output delivered later can escape the scan. The [known gaps](docs/usage.md#known-gaps) describe these limits and the scan's misses and false positives.
 
-Tool inputs are logged without scanning. A credential in a command or file edit lands in the local log. The [log records verdicts, failures, and redaction events](docs/usage.md#reading-the-log).
+Tool inputs are logged without scanning. A credential in a command or file edit lands in the local log. The [log records the classifier's verdicts, the judge's, failures, and redaction events](docs/usage.md#reading-the-log).
 
 preallow is released under the [MIT License](LICENSE).

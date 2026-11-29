@@ -1,28 +1,18 @@
 // What a session raises at the plugin, and what the judge was asked.
 
 import type { Engine } from 'claude-code/testing';
-import type { ToolCheckResult } from 'claude-code';
+import type { ToolJudgeResult } from 'claude-code';
 
 import type { World } from './world.ts';
 
-export async function auto($: Engine, mode = 'auto', agentId?: string) {
-  if (agentId === undefined)
-    await $.classic.UserPromptSubmit({ prompt: '', permission_mode: mode } as never);
-  else
-    await $.classic.SubagentStart({
-      agent_id: agentId,
-      agent_type: 'x',
-      permission_mode: mode,
-    } as never);
-}
-
-export function check(
+// Auto mode about to ask its classifier about a call.
+export function toolJudge(
   $: Engine,
   tool: string,
   input: Record<string, unknown>,
   call: Record<string, unknown> = {},
-): Promise<ToolCheckResult> {
-  return $.tool.check({ tool, input, tool_use_id: 't1', ...call } as never);
+): Promise<ToolJudgeResult> {
+  return $.tool.judge({ tool, input, tool_use_id: 't1', ...call });
 }
 
 export const bash = (command: string) => ({ command });

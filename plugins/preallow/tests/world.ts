@@ -1,11 +1,15 @@
 // The world beneath the plugin, shared by the tests that drive its hooks.
 
 import { mock } from 'claude-code/testing';
-import type { ModelTextBlock, On, ToolCheckResult } from 'claude-code';
-import type { MockClock } from 'claude-code/testing';
+import type { ModelTextBlock, On, ToolCheckResult, ToolJudgeResult } from 'claude-code';
+import type { Engine, MockClock } from 'claude-code/testing';
 
 export type World = {
+  // Core's verdict, and the classifier's on a call core asks about, given
+  // after `classifierMs`.
   core: ToolCheckResult;
+  classifier: ToolJudgeResult;
+  classifierMs: number;
   // The judge's reply: its text; undefined answers an API error the engine
   // classes as an invalid request, and an object answers no text for the
   // reason it gives. Queued replies are given first, one per model call.
@@ -24,8 +28,6 @@ export type World = {
   // Answers to `$.process.run`, by the arguments after git's fixed options;
   // anything else exits 0 with no output.
   git: Record<string, { exitCode: number; stdout: string }>;
-  // Whether the synthetic permission decider lets an ask run.
-  asksAllowed: boolean;
   // Whether the engine rejects a hook's allow, as for a tool only the
   // classifier may allow.
   engineRejects: boolean;
@@ -78,9 +80,11 @@ export const usageOf = (n: number) => ({
   cache_creation_input_tokens: 1000 * n,
 });
 
-// The engine's core decision, model client, tool results and local storage.
-// The testing engine owns the permission check before a mocked tool runs.
-export function world(on: On, partial: Partial<World> = {}): World {
+// The engine's core decision, classifier, model client, tool results and
+// local storage. The testing engine owns the permission check before a mocked
+// tool runs, and `$` is the test's, which raises `tool.judge` through the
+// plugin.
+export function world($: Engine, on: On, partial: Partial<World> = {}): World {
   const waiters: Array<[number, string, (lines: Array<Record<string, unknown>>) => void]> = [];
   const lines = (path: string) =>
     (w.files.get(path) ?? '')
@@ -90,13 +94,14 @@ export function world(on: On, partial: Partial<World> = {}): World {
       .map((line) => JSON.parse(line) as Record<string, unknown>);
   const w: World = {
     core: { decision: 'ask' },
+    classifier: { decision: 'deny', reason: 'synthetic classifier denial' },
+    classifierMs: 0,
     reply: ALLOW,
     replies: [],
     modelCalls: [],
     agents: {},
     files: new Map(),
     git: {},
-    asksAllowed: false,
     engineRejects: false,
     dropsPrompt: false,
     callFails: false,
@@ -119,15 +124,21 @@ export function world(on: On, partial: Partial<World> = {}): World {
     ...partial,
   };
   mock.env(on, w.env);
-  on('classic.UserPromptSubmit', async () => ({}));
-  on('classic.SubagentStart', async () => ({}));
-  on('classic.PermissionDenied', async () => ({}));
   on('classic.PermissionRequest', async () => ({
-    decision: w.asksAllowed
-      ? { behavior: 'allow' }
-      : { behavior: 'deny', message: 'Synthetic permission denial' },
+    decision: { behavior: 'deny', message: 'Synthetic permission denial' },
   }));
-  on('tool.check', async () => w.core);
+  // Auto mode puts core's ask about a call to its classifier.
+  on('tool.check', async (_$, e) => {
+    if (w.core.decision !== 'ask' || e.tool_use_id === undefined) return w.core;
+    const { decision, reason } = await $.tool.judge({ ...e, tool_use_id: e.tool_use_id });
+    return { decision, reason };
+  });
+  on('tool.judge', async () => {
+    // The plugin times the classifier by the wall clock, which the session's
+    // mocked clock does not move.
+    for (const until = Date.now() + w.classifierMs; Date.now() < until;);
+    return w.classifier;
+  });
   on('session.id', async () => ({ value: w.sessionId }));
   on('store.get', async (_$, e) => ({ value: w.store.get(e.key) }) as never);
   on('store.set', async (_$, e) => {

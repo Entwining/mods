@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'claude-code/testing';
 
-import { auto, bash, check, promptOf, say } from './session.ts';
+import { bash, toolJudge, promptOf, say } from './session.ts';
 import { world } from './world.ts';
 
 describe('facts through the judge', () => {
@@ -11,7 +11,7 @@ describe('facts through the judge', () => {
   });
 
   test('the judge decides again with what the checks found', async ($, on) => {
-    const w = world(on, {
+    const w = world($, on, {
       replies: [CHECK],
       git: {
         'rev-parse --show-toplevel': { exitCode: 0, stdout: '/w\n' },
@@ -23,9 +23,10 @@ describe('facts through the judge', () => {
       },
       files: new Map([['/w', '']]),
     });
-    await auto($);
     await say($, 'start over from main');
-    expect((await check($, 'Bash', bash('git reset --hard origin/main'))).decision).toBe('allow');
+    expect((await toolJudge($, 'Bash', bash('git reset --hard origin/main'))).decision).toBe(
+      'allow',
+    );
     expect(w.modelCalls).toHaveLength(2);
     expect(promptOf(w, 0).facts).toBeUndefined();
     expect(promptOf(w, 1).facts!.answers).toMatchObject([

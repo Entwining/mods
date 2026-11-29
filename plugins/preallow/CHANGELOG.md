@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.0.13 - 2026-11-29
+
+- Claude Code's auto mode classifier now decides each call first, and the judge is asked only about a call the classifier blocked or gave no verdict on; its allow lets that call run. Before, the judge decided every call Claude Code asked about and only the calls it did not allow went to the classifier, which cost a few seconds on most calls the classifier would have allowed in under one. Requires Claude Code 2.1.326 or later, the first release that lets a plugin hear the classifier's verdict.
+- Calls the classifier allows are no longer scanned for credentials, since the judge no longer allows them in its place; the scan covers the calls the judge allowed.
+- The plugin no longer learns the session's permission mode from hook events: Claude Code asks it only where auto mode asks the classifier, so a subagent's calls are judged from its first, and in plan mode a call Claude Code asks auto mode's classifier about is judged as in auto mode.
+- A question to you (`AskUserQuestion`) is no longer listed as a reserved tool: Claude Code puts it to you without asking the classifier, so the judge never sees it.
+- Each log line for a call gives in `classifier` the classifier's `decision`, `reason`, and in `ms` how long the call waited for it, so its denials can be counted and the wait it adds read; a call the classifier allowed is logged as `classified`. `coreReason` and the `denied` line are gone: Claude Code's own reason for asking is not passed to the plugin, and the classifier's denial is on the call's line.
+
 ## 0.0.12 - 2026-11-19
 
 - When a large result leaves its full output in a file and that file holds something credential-shaped, the plugin redacts the file in place, and each value found there wherever the result shows it, instead of withholding the whole output. A full listing of processes, one of which carries a token in its arguments, was the usual output lost this way. The output is still withheld when the file cannot be read or rewritten, or is not in the session's own `tool-results` folder. A `redacted` line in the log says in `inSavedOutput` whether the file was redacted.

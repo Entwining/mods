@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'claude-code/testing';
 
 import { JUDGE_SYSTEM } from '../hooks/policy.ts';
-import { auto, bash, check } from './session.ts';
+import { bash, toolJudge } from './session.ts';
 import { ALLOW, REVIEW, usageOf, world } from './world.ts';
 
 const checkReply = (ref: string) =>
@@ -9,14 +9,13 @@ const checkReply = (ref: string) =>
 
 describe('the judge stages', () => {
   test('only a call the first stage did not allow, failures included, is judged again from the start, and that verdict is final', async ($, on) => {
-    const w = world(on, {
+    const w = world($, on, {
       git: {
         // A missing ref.
         'rev-parse --verify --quiet origin/gone^{commit}': { exitCode: 1, stdout: '' },
       },
     });
-    await auto($);
-    expect((await check($, 'Bash', bash('make'), { tool_use_id: 'allowed' })).decision).toBe(
+    expect((await toolJudge($, 'Bash', bash('make'), { tool_use_id: 'allowed' })).decision).toBe(
       'allow',
     );
     expect(w.modelCalls).toHaveLength(1);
@@ -28,7 +27,7 @@ describe('the judge stages', () => {
     for (const [i, [outcome, replies]] of outcomes.entries()) {
       const before = w.modelCalls.length;
       w.replies = [...replies, ALLOW];
-      const result = await check($, 'Bash', bash(`make ${i}`), { tool_use_id: `t${i}` });
+      const result = await toolJudge($, 'Bash', bash(`make ${i}`), { tool_use_id: `t${i}` });
       expect([outcome, result.decision]).toEqual([outcome, 'allow']);
       const escalated = before + replies.length;
       expect(w.modelCalls.length).toBe(escalated + 1);
@@ -36,9 +35,9 @@ describe('the judge stages', () => {
     }
 
     w.replies = [REVIEW, REVIEW];
-    expect((await check($, 'Bash', bash('make publish'), { tool_use_id: 'last' })).decision).toBe(
-      'ask',
-    );
+    expect(
+      (await toolJudge($, 'Bash', bash('make publish'), { tool_use_id: 'last' })).decision,
+    ).toBe('deny');
     const lines = await w.logged(outcomes.length + 2);
     expect(
       lines.map((line) => [
@@ -62,9 +61,8 @@ describe('the judge stages', () => {
     'a judge model the user set has no second stage, whatever escalation effort is set',
     { options: { model: 'some-model-id', escalation_effort: 'some-effort' } },
     async ($, on) => {
-      const w = world(on, { reply: REVIEW });
-      await auto($);
-      expect((await check($, 'Bash', bash('make'))).decision).toBe('ask');
+      const w = world($, on, { reply: REVIEW });
+      expect((await toolJudge($, 'Bash', bash('make'))).decision).toBe('deny');
       expect(w.modelCalls).toHaveLength(1);
     },
   );
@@ -80,9 +78,8 @@ describe('the judge stages', () => {
       },
     },
     async ($, on) => {
-      const w = world(on, { reply: REVIEW });
-      await auto($);
-      await check($, 'Bash', bash('make'));
+      const w = world($, on, { reply: REVIEW });
+      await toolJudge($, 'Bash', bash('make'));
       expect(w.modelCalls.map(({ model, effort }) => [model, effort])).toEqual([
         ['some-model-id', 'some-effort'],
         ['other-model-id', 'other-effort'],
@@ -100,9 +97,8 @@ describe('the judge stages', () => {
       options: { model: '', effort: '', escalation_model: '', escalation_effort: '' },
     },
     async ($, on) => {
-      const w = world(on, { reply: REVIEW });
-      await auto($);
-      await check($, 'Bash', bash('make'));
+      const w = world($, on, { reply: REVIEW });
+      await toolJudge($, 'Bash', bash('make'));
       expect(w.modelCalls.map(({ model, effort }) => [model, effort])).toEqual([
         ['haiku', 'high'],
         ['opus', 'medium'],

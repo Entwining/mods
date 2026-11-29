@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'claude-code/testing';
-import { auto, bash, check } from './session.ts';
+import { bash, toolJudge } from './session.ts';
 import { world } from './world.ts';
 
 const RANDOM = 'q7Rk2Vx9Lm4Np8Ts3Wz6Yb1Hc5';
@@ -13,11 +13,10 @@ const KEY = [
 
 describe('output', () => {
   test("a call the plugin allowed has each credential in its output or its error's text redacted, and runs again under the classifier", async ($, on) => {
-    const w = world(on, {
+    const w = world($, on, {
       output: `ok\nTOKEN=${FAKE_TOKEN}`,
       record: { stdout: `ok\nTOKEN=${FAKE_TOKEN}`, stderr: '', interrupted: false },
     });
-    await auto($);
     const result = await $.tool.call({
       tool: 'Bash',
       command: 'cat config.json',
@@ -40,12 +39,12 @@ describe('output', () => {
       inSavedOutput: false,
     });
     expect(JSON.stringify([result, lines])).not.toContain(FAKE_TOKEN);
-    expect((await check($, 'Bash', bash('cat config.json'))).decision).toBe('ask');
+    expect((await toolJudge($, 'Bash', bash('cat config.json'))).decision).toBe('deny');
     expect((await w.logged(3))[2]).toMatchObject({
       event: 'rerun',
       input: JSON.stringify(bash('cat config.json')),
     });
-    expect((await check($, 'Bash', bash('cat other.json'))).decision).toBe('allow');
+    expect((await toolJudge($, 'Bash', bash('cat other.json'))).decision).toBe('allow');
 
     // A failed call's text is all the model reads of it.
     w.callFails = true;
@@ -61,8 +60,7 @@ describe('output', () => {
   });
 
   test('output is passed on when it holds no credential, only a field the model does not read holds one, or the plugin did not allow the call', async ($, on) => {
-    const w = world(on, { output: 'version 1.2.3' });
-    await auto($);
+    const w = world($, on, { output: 'version 1.2.3' });
     const call = (id: string) =>
       $.tool.call({ tool: 'Bash', command: 'cat config.json', tool_use_id: id } as never);
     expect((await call('t1')).text).toBe('version 1.2.3');
@@ -74,8 +72,10 @@ describe('output', () => {
     expect((await call('t4')).result).toEqual(w.record);
     w.record = undefined;
     w.output = `TOKEN=${FAKE_TOKEN}`;
-    w.core = { decision: 'allow' };
+    w.classifier = { decision: 'allow' };
     expect((await call('t3')).text).toContain(FAKE_TOKEN);
+    w.core = { decision: 'allow' };
+    expect((await call('t5')).text).toContain(FAKE_TOKEN);
   });
 
   test('a key shown with line numbers is redacted whole, in a Read record and in Bash output', async ($, on) => {
@@ -84,8 +84,7 @@ describe('output', () => {
       .split('\n')
       .map((line, i) => `${String(i + 1).padStart(6)}\t${line}`)
       .join('\n');
-    const w = world(on, { output: numbered, record: { type: 'text', file: { content } } });
-    await auto($);
+    const w = world($, on, { output: numbered, record: { type: 'text', file: { content } } });
     const result = await $.tool.call({
       tool: 'Read',
       file_path: '/w/key.pem',
@@ -114,11 +113,10 @@ describe('output', () => {
         .join('\n');
     const content = `machine example.com login u password ${RANDOM}`;
     // The copy comes before the value the shapes find.
-    const w = world(on, {
+    const w = world($, on, {
       output: numbered(content),
       record: { type: 'text', [RANDOM]: 'name', file: { content } },
     });
-    await auto($);
     const read = (id: string) =>
       $.tool.call({ tool: 'Read', file_path: `/w/${id}`, tool_use_id: id } as never);
     const marker = '[redacted by preallow: netrc password]';
@@ -146,19 +144,17 @@ describe('output', () => {
   test('a value found once is redacted where the shapes do not find it', async ($, on) => {
     // The shapes find the value by the name before it, which only the text
     // shows; the record also holds it under another name, and as a name.
-    world(on, {
+    world($, on, {
       output: `{"password": "${RANDOM}"}`,
       record: { password: RANDOM, copy: RANDOM, [RANDOM]: 'name' },
     });
-    await auto($);
     const result = await $.tool.call({ tool: 'mcp__srv__lookup', tool_use_id: 't1' } as never);
     const marker = '[redacted by preallow: secret assignment]';
     expect(result.result).toEqual({ password: marker, copy: marker, [marker]: 'name' });
   });
 
   test("output the model would read from a hook's own result or beside it is scanned, and redacted or withheld", async ($, on) => {
-    const w = world(on);
-    await auto($);
+    const w = world($, on);
     const call = (command: string, id: string) =>
       $.tool.call({ tool: 'Bash', command, tool_use_id: id } as never);
     w.output = undefined;

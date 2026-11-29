@@ -1,39 +1,29 @@
-import { atom, read, update } from 'claude-code';
-import type { Register, ToolCheckResult } from 'claude-code';
+import type { Register, ToolJudgeResult } from 'claude-code';
 
-import type { Modes } from '../types';
 import { judgeCase, judgePrompt } from './judge.ts';
 import { judgeCall, type JudgeSettings } from './stages.ts';
 import { loggedInput, record } from './log.ts';
 import { rerunWarning, screen, WITHHELD } from './screen.ts';
 import { ANSWER_PREFIX, remember } from './messages.ts';
 
-const modesRef = atom({ plugin: 'preallow', key: 'modes' } as const, {} as Modes);
-
 const JUDGE_MODEL = 'haiku';
 const JUDGE_EFFORT = 'high';
 const ESCALATION_MODEL = 'opus';
 const ESCALATION_EFFORT = 'medium';
 
-// Tools whose verdict the engine keeps whatever a hook answers: it rejects a
+// Tools whose verdict the engine keeps whatever a hook answers: it ignores a
 // hook's allow of a subagent's handback, which only the classifier may allow,
-// and a question or a plan waits for the person.
-const RESERVED_TOOLS = new Set(['SubagentHandback', 'AskUserQuestion', 'ExitPlanMode']);
+// and a plan waits for the person.
+const RESERVED_TOOLS = new Set(['SubagentHandback', 'ExitPlanMode']);
 
-// The fields of the core's answer that put an ask to someone other than the
-// classifier: a settings rule, a classic hook, an option's own check (the read
-// block, which asks the person), another plugin, and an organization's
-// ceiling. Every field but the verdict and its reason is
+// The fields of a verdict that name a decider other than the classifier:
+// another plugin's hook. Every field but the decision and its reason is
 // listed, so `bun run typecheck:core` fails on a field the engine adds until
 // it is marked here; a field marked false is read as information and leaves
-// the ask to the judge.
-const OWNS_ASK = {
-  rule: true,
-  hook: true,
-  setting: true,
+// the verdict to the judge.
+const OWNS_VERDICT = {
   plugin: true,
-  ceiling: true,
-} satisfies Record<Exclude<keyof ToolCheckResult, 'decision' | 'reason'>, boolean>;
+} satisfies Record<Exclude<keyof ToolJudgeResult, 'decision' | 'reason'>, boolean>;
 
 // How the engine reports rejecting a hook's allow of a tool only the
 // classifier may allow.
@@ -56,46 +46,14 @@ export const register: Register = (on, options) => {
         ? undefined
         : { model: escalationModel, effort: setting('escalation_effort') ?? ESCALATION_EFFORT },
   };
-  // Calls the plugin allowed, by tool_use_id, so their output is scanned
-  // before the model reads it; calls left to the core when they run again,
-  // after their output was redacted or withheld or the engine rejected the
-  // plugin's allow; the asks the plugin left to their decider, by
-  // tool_use_id, so a denial of one is logged, each the judge reviewed with a
-  // digest of the judge's first prompt; and the digests of those auto mode
-  // denied.
+  // Calls the judge allowed, by tool_use_id, so their output is scanned
+  // before the model reads it; calls the judge leaves to the classifier when
+  // they run again, after their output was redacted or withheld or the engine
+  // rejected the plugin's allow; and the digests of the judge's first prompt
+  // for each call it left the classifier's denial or ask on.
   const allowedCalls = new Map<string, string>();
-  const coreCalls = new Set<string>();
-  const leftCalls = new Map<string, string | undefined>();
+  const classifierCalls = new Set<string>();
   const deniedCalls = new Set<string>();
-
-  // Subagents can run under a mode of their own, and the user can switch
-  // modes mid-turn, so every classic event that reports a mode updates its
-  // loop. `classic.PreToolUse` carries the tool call's own arguments instead,
-  // which a tool's input could fill.
-  on('classic.*', async ($, e, next) => {
-    if (next.is('classic.PreToolUse', e)) return next(e);
-    const { permission_mode: mode, agent_id: agentId } = e as {
-      permission_mode?: string;
-      agent_id?: string;
-    };
-    const loop = agentId ?? 'main';
-    if (mode !== undefined && (await read($, modesRef))[loop] !== mode) {
-      await update($, modesRef, (modes) => ({ ...modes, [loop]: mode }));
-    }
-    return next(e);
-  });
-
-  // The engine raises this only for auto mode's denials, including those made
-  // without a classifier verdict.
-  on('classic.PermissionDenied', async ($, e, next) => {
-    if (leftCalls.has(e.tool_use_id)) {
-      const promptDigest = leftCalls.get(e.tool_use_id);
-      leftCalls.delete(e.tool_use_id);
-      if (promptDigest !== undefined) deniedCalls.add(promptDigest);
-      record($, { event: 'denied', tool_use_id: e.tool_use_id, reason: e.reason.slice(0, 300) });
-    }
-    return next(e);
-  });
 
   // Only what the user typed authorizes: not a task notification, another
   // session's message, a channel relay, or a prompt dropped beneath.
@@ -111,37 +69,45 @@ export const register: Register = (on, options) => {
     return result;
   });
 
-  on('tool.check', async ($, e, next) => {
-    const core = await next(e);
-    if (core.decision !== 'ask') return core;
-    if ((await read($, modesRef))[e.agentId ?? 'main'] !== 'auto') return core;
+  // The engine raises this only where auto mode is about to ask its
+  // classifier, and the judge runs only on what the classifier did not allow.
+  on('tool.judge', async ($, e, next) => {
+    const started = Date.now();
+    const verdict = await next(e);
+    const classifier = {
+      decision: verdict.decision,
+      reason: verdict.reason,
+      ms: Date.now() - started,
+    };
 
-    // Every ask the plugin is shown in auto mode ends in one line, with the
-    // same fields whichever way it went, and leaves by `leave` or with the
-    // judge's allow. A query, which a plugin makes of a call not yet made,
-    // carries no id.
+    // Every call the plugin is shown ends in one line, with the same fields
+    // whichever way it went, and leaves by `leave` or with an allow.
     const id = e.tool_use_id;
-    const log = (event: string, details: Record<string, unknown>) =>
+    const log = (event: string, details: Record<string, unknown> = {}) =>
       record($, {
         event,
         tool_use_id: id,
         agentId: e.agentId,
         tool: e.tool,
         input: loggedInput(e.input),
-        coreReason: core.reason,
+        classifier,
         ...details,
       });
-    const leave = (event: string, details: Record<string, unknown> = {}, promptDigest?: string) => {
+    const leave = (event: string, details: Record<string, unknown> = {}) => {
       log(event, details);
-      if (id !== undefined) leftCalls.set(id, promptDigest);
-      return core;
+      return verdict;
     };
 
-    if (e.approver === 'host') return leave('owned', { ownedBy: 'approver', approver: e.approver });
-    const ownedBy = (Object.keys(OWNS_ASK) as Array<keyof typeof OWNS_ASK>).find(
-      (field) => OWNS_ASK[field] && core[field] !== undefined,
+    const ownedBy = (Object.keys(OWNS_VERDICT) as Array<keyof typeof OWNS_VERDICT>).find(
+      (field) => OWNS_VERDICT[field] && verdict[field] !== undefined,
     );
-    if (ownedBy !== undefined) return leave('owned', { ownedBy, [ownedBy]: core[ownedBy] });
+    if (ownedBy !== undefined) return leave('owned', { ownedBy, [ownedBy]: verdict[ownedBy] });
+    if (verdict.decision === 'allow') return leave('classified');
+
+    // A session whose asks a host answers, and a tool an organization caps,
+    // keep their own approval: the judge stands in for neither.
+    if (e.approver === 'host') return leave('owned', { ownedBy: 'approver', approver: e.approver });
+    if (e.ceiling !== undefined) return leave('owned', { ownedBy: 'ceiling', ceiling: e.ceiling });
     if (RESERVED_TOOLS.has(e.tool)) return leave('reserved');
 
     // A hook allow approves the command, not its network grants.
@@ -159,12 +125,13 @@ export const register: Register = (on, options) => {
       return leave('background');
 
     const key = `${e.tool} ${JSON.stringify(e.input)}`;
-    if (coreCalls.has(key)) return leave('rerun');
+    if (classifierCalls.has(key)) return leave('rerun');
     const call = await judgeCase($, e.tool, e.input, e.agentId);
     // The judge's first prompt holds the call with the user's words, so a
-    // call auto mode denied comes back the same until the user speaks again;
-    // judged again, it could be allowed where nothing lifted the denial. Kept
-    // as a digest: a prompt can run to a few hundred kilobytes.
+    // call the judge did not allow comes back the same until the user speaks
+    // again; judged again, it could be allowed where nothing lifted the
+    // classifier's verdict. Kept as a digest: a prompt can run to a few
+    // hundred kilobytes.
     const hash = await crypto.subtle.digest(
       'SHA-256',
       new TextEncoder().encode(
@@ -180,12 +147,15 @@ export const register: Register = (on, options) => {
       messages: { kept: call.messages.turns.length, leftOut: call.messages.leftOut },
       ...judged,
     };
-    const verdict = judged.escalation ?? judged;
-    if (verdict.verdict !== 'allow') return leave('judged', details, promptDigest);
+    const final = judged.escalation ?? judged;
+    if (final.verdict !== 'allow') {
+      deniedCalls.add(promptDigest);
+      return leave('judged', details);
+    }
 
     log('judged', details);
-    if (id !== undefined) allowedCalls.set(id, key);
-    return { decision: 'allow', reason: `preallow: ${verdict.reason}` };
+    allowedCalls.set(id, key);
+    return { decision: 'allow', reason: `preallow: ${final.reason}` };
   });
 
   // The person's answer to the agent's question is kept with their words, as
@@ -207,8 +177,8 @@ export const register: Register = (on, options) => {
   });
 
   // A call the plugin allowed has each credential-shaped value in its output
-  // redacted, or the output withheld, since the classifier never saw the
-  // call; run again, it goes to the classifier.
+  // redacted, or the output withheld, since it runs over the classifier's
+  // verdict; run again, it is left to the classifier.
   on('tool.call', async ($, e, next) => {
     const result = await next(e);
     const id = e.tool_use_id;
@@ -216,7 +186,7 @@ export const register: Register = (on, options) => {
     if (key === undefined) return result;
     if (result.isError === true && result.text?.startsWith(ENGINE_REJECTION) === true) {
       allowedCalls.delete(id);
-      coreCalls.add(key);
+      classifierCalls.add(key);
       record($, { event: 'rejected', tool_use_id: id, reason: result.text.slice(0, 300) });
       return result;
     }
@@ -228,7 +198,7 @@ export const register: Register = (on, options) => {
       allowedCalls.delete(id);
       return result;
     }
-    coreCalls.add(key);
+    classifierCalls.add(key);
     if ('redacted' in screened) {
       record($, {
         event: 'redacted',
@@ -258,7 +228,7 @@ export const register: Register = (on, options) => {
     const key = allowedCalls.get(e.tool_use_id);
     if (key === undefined || !next.called) return next(e);
     allowedCalls.delete(e.tool_use_id);
-    coreCalls.add(key);
+    classifierCalls.add(key);
     record($, {
       event: 'withheld',
       tool_use_id: e.tool_use_id,

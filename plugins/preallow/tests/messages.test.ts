@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'claude-code/testing';
 
 import { addTurn, NO_MESSAGES } from '../hooks/messages.ts';
-import { auto, bash, check, promptOf, say, turnsOf } from './session.ts';
+import { bash, toolJudge, promptOf, say, turnsOf } from './session.ts';
 import { world } from './world.ts';
 
 // A conversation's words as the store keeps them, `at` its last write.
@@ -9,8 +9,7 @@ const kept = (at: number, ...turns: string[]) => ({ turns, leftOut: 0, at });
 
 describe('what the judge reads', () => {
   test('only what the user typed counts as their words', async ($, on) => {
-    const w = world(on);
-    await auto($);
+    const w = world($, on);
     await say($, 'fix the tests');
     await say($, 'and push when green', 'bridge');
     await say($, 'a background task finished', 'task-notification');
@@ -18,7 +17,7 @@ describe('what the judge reads', () => {
     await say($, 'a reminder the user never saw', 'composer', { isMeta: true });
     w.dropsPrompt = true;
     await say($, 'a prompt a plugin beneath dropped');
-    await check($, 'Bash', bash('make'));
+    await toolJudge($, 'Bash', bash('make'));
     expect(promptOf(w)).toEqual({
       user_messages: ['fix the tests', 'and push when green'],
       cwd: '/w',
@@ -28,7 +27,7 @@ describe('what the judge reads', () => {
   });
 
   test('a subagent call carries the brief its parent gave it, and none when the engine cannot give its messages', async ($, on) => {
-    const w = world(on, {
+    const w = world($, on, {
       agents: {
         a1: [
           { role: 'user', text: 'brief: run the migration on the scratch database' },
@@ -37,45 +36,40 @@ describe('what the judge reads', () => {
         ],
       },
     });
-    await auto($);
-    await auto($, 'auto', 'a1');
     await say($, 'migrate the scratch database');
-    await check($, 'Bash', bash('make migrate'), { agentId: 'a1' });
+    await toolJudge($, 'Bash', bash('make migrate'), { agentId: 'a1' });
     expect(promptOf(w).user_messages).toEqual(['migrate the scratch database']);
     expect(promptOf(w).subagent_brief).toBe('brief: run the migration on the scratch database');
-    await auto($, 'auto', 'a2');
-    await check($, 'Bash', bash('make migrate'), { agentId: 'a2' });
+    await toolJudge($, 'Bash', bash('make migrate'), { agentId: 'a2' });
     expect(promptOf(w).subagent_brief).toBeUndefined();
   });
 
   test('a conversation keeps the words given before its process ended', async ($, on) => {
-    const w = world(on, {
+    const w = world($, on, {
       store: new Map([['turns:s1', kept(0, 'when I say go, delete the old branch')]]),
     });
-    await auto($);
     await say($, 'go');
-    await check($, 'Bash', bash('git push origin --delete old'));
+    await toolJudge($, 'Bash', bash('git push origin --delete old'));
     expect(promptOf(w).user_messages).toEqual(['when I say go, delete the old branch', 'go']);
   });
 
   test('a cleared or other conversation starts without the earlier words', async ($, on) => {
-    const w = world(on);
-    await auto($);
+    const w = world($, on);
     await say($, 'delete the old branch');
     w.sessionId = 's2';
     await say($, 'fix the tests');
-    await check($, 'Bash', bash('make'));
+    await toolJudge($, 'Bash', bash('make'));
     expect(promptOf(w).user_messages).toEqual(['fix the tests']);
   });
 
   test('messages sent at once are all kept', async ($, on) => {
-    const w = world(on);
+    const w = world($, on);
     await Promise.all([say($, 'fix the tests'), say($, 'but do not push', 'bridge')]);
     expect(turnsOf(w)).toEqual(['fix the tests', 'but do not push']);
   });
 
   test('the store keeps the conversations written in most recently', async ($, on) => {
-    const w = world(on, {
+    const w = world($, on, {
       store: new Map<string, unknown>([
         ['turns:s1', kept(0, 'earlier')],
         ...Array.from({ length: 50 }, (_, i): [string, unknown] => [
@@ -91,15 +85,14 @@ describe('what the judge reads', () => {
   });
 
   test('a judge reading while a message is being written reads the words before it, never none', async ($, on) => {
-    const w = world(on, { store: new Map([['turns:s1', kept(0, 'do not push')]]) });
-    await auto($);
+    const w = world($, on, { store: new Map([['turns:s1', kept(0, 'do not push')]]) });
     let release = () => {};
     const writing = new Promise<void>((resolve) => {
       w.writeGate = () => (resolve(), new Promise<void>((done) => (release = done)));
     });
     const saying = say($, 'fix the tests');
     await writing;
-    await check($, 'Bash', bash('make'));
+    await toolJudge($, 'Bash', bash('make'));
     release();
     await saying;
     expect(promptOf(w).user_messages).toEqual(['do not push']);
@@ -121,7 +114,7 @@ describe('what the judge reads', () => {
   });
 
   test('a write the store refuses keeps the words it had, and later words are still kept', async ($, on) => {
-    const w = world(on, { store: new Map([['turns:s1', kept(0, 'do not push')]]) });
+    const w = world($, on, { store: new Map([['turns:s1', kept(0, 'do not push')]]) });
     w.storeLimit = JSON.stringify(Object.fromEntries(w.store)).length + 50;
     await say($, 'x'.repeat(100)).catch(() => {});
     expect(turnsOf(w)).toEqual(['do not push']);
