@@ -1,6 +1,6 @@
 {
   "name": "preallow",
-  "version": "0.0.13",
+  "version": "0.0.14",
   "description": "Lets Claude Code auto mode run the steps of the task you gave when its classifier blocks them: a model judge allows what is reversible or what you explicitly asked for",
   "author": {
     "name": "Entwining"

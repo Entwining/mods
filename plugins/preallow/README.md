@@ -16,7 +16,7 @@ For calls the judge allowed, preallow [redacts credential-shaped values or withh
 
 ## Configure the judges
 
-You can [choose the models and effort in `/config`](docs/usage.md#settings). A second judge can review calls the first did not allow. Each judge reads [your kept messages and the call's input](docs/usage.md#what-the-judge-reads).
+You can [choose the models and effort in `/config`](docs/usage.md#settings). A second judge can review calls the first did not allow. Each judge reads [your kept messages, the call's input, and the agent's recent tool calls](docs/usage.md#what-the-judge-reads), which can show what a call acts on but never grant it.
 
 ## Install
 
@@ -28,7 +28,7 @@ Start a new session after installing or updating. Third-party marketplace plugin
 
 ## Know the limits
 
-The judge can lose earlier instructions, and output delivered later can escape the scan. The [known gaps](docs/usage.md#known-gaps) describe these limits and the scan's misses and false positives.
+The judge can lose earlier instructions, take state the agent read earlier as still true, or be misled by a tool result, and output delivered later can escape the scan. The [known gaps](docs/usage.md#known-gaps) describe these limits and the scan's misses and false positives.
 
 Tool inputs are logged without scanning. A credential in a command or file edit lands in the local log. The [log records the classifier's verdicts, the judge's, failures, and redaction events](docs/usage.md#reading-the-log).
 

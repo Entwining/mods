@@ -13,6 +13,7 @@ import type {
   ModelUsage,
 } from 'claude-code';
 
+import { recentCalls, type ToolCall } from './calls.ts';
 import type { FactRequest } from './facts.ts';
 import { JUDGE_SYSTEM } from './policy.ts';
 import { parseVerdict, type Reply } from './verdict.ts';
@@ -24,6 +25,8 @@ export type JudgeCase = {
   messages: UserMessages;
   // For a subagent's call, the brief its parent agent gave it.
   brief?: string;
+  // The calling agent's own earlier calls, absent when its loop cannot be read.
+  toolCalls?: readonly ToolCall[];
   // The directory the call's loop runs in.
   cwd?: string;
   // Answers to the checks the judge asked for.
@@ -88,6 +91,7 @@ export function judgePrompt(call: JudgeCase): ModelTextBlock[] {
     {
       ...words,
       ...(call.brief === undefined ? {} : { subagent_brief: clip(call.brief, BRIEF_CHARS) }),
+      recent_tool_calls: call.toolCalls,
       cwd: call.cwd,
       tool: call.tool,
       input: call.input,
@@ -199,27 +203,29 @@ export async function judge(call: JudgeCase, host: JudgeHost): Promise<Verdict> 
   };
 }
 
-// For a subagent's call, the first message of its loop: the brief its parent
-// gave it.
-async function briefOf($: EngineInterface, agentId: string | undefined) {
-  if (agentId === undefined) return undefined;
-  const messages = await $.session.messages({ agentId });
-  if (!Array.isArray(messages)) return undefined;
-  return messages.find((message) => message.role === 'user')?.text;
+async function loopOf($: EngineInterface, agentId: string | undefined) {
+  const rows = await (agentId === undefined
+    ? $.session.messages()
+    : $.session.messages({ agentId }));
+  return Array.isArray(rows) ? rows : undefined;
 }
 
-// What the judge reads about a call before any check.
+// What the judge reads about a call before any check, and the ids of the
+// earlier calls it reads, for the log.
 export async function judgeCase(
   $: EngineInterface,
   tool: string,
   input: unknown,
   agentId: string | undefined,
-): Promise<JudgeCase & { cwd: string }> {
-  const [messages, brief, cwd] = await Promise.all([
+): Promise<JudgeCase & { cwd: string; toolUseIds?: string[] }> {
+  const [messages, rows, cwd] = await Promise.all([
     userMessages($),
-    briefOf($, agentId),
+    loopOf($, agentId),
     // Read inside the hook: a subagent's loop may run in a directory of its own.
     $.session.cwd(),
   ]);
-  return { tool, input, messages, brief, cwd };
+  // A subagent's loop opens with the brief its parent gave it.
+  const brief = agentId === undefined ? undefined : rows?.find((row) => row.role === 'user')?.text;
+  const recent = rows === undefined ? undefined : recentCalls(rows);
+  return { tool, input, messages, brief, toolCalls: recent?.calls, cwd, toolUseIds: recent?.ids };
 }

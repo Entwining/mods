@@ -125,16 +125,17 @@ export const register: Register = (on, options) => {
 
     const key = `${e.tool} ${JSON.stringify(e.input)}`;
     if (classifierCalls.has(key)) return leave('rerun');
-    const call = await judgeCase($, e.tool, e.input, e.agentId);
+    const { toolUseIds, ...call } = await judgeCase($, e.tool, e.input, e.agentId);
     // The judge's first prompt holds the call with the user's words, so a
     // call the judge did not allow comes back the same until the user speaks
     // again; judged again, it could be allowed where nothing lifted the
-    // classifier's verdict. Kept as a digest: a prompt can run to a few
-    // hundred kilobytes.
+    // classifier's verdict. The agent's earlier calls are left out: any call
+    // it makes in between changes them, which would let it judge the same call
+    // again. Kept as a digest: a prompt can run to a few hundred kilobytes.
     const hash = await crypto.subtle.digest(
       'SHA-256',
       new TextEncoder().encode(
-        judgePrompt(call)
+        judgePrompt({ ...call, toolCalls: undefined })
           .map(({ text }) => text)
           .join(''),
       ),
@@ -144,6 +145,7 @@ export const register: Register = (on, options) => {
     const judged = await judgeCall($, settings, call);
     const details = {
       messages: { kept: call.messages.turns.length, leftOut: call.messages.leftOut },
+      toolUseIds,
       ...judged,
     };
     const final = judged.escalation ?? judged;

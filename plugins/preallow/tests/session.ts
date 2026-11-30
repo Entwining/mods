@@ -30,6 +30,7 @@ export function promptOf(w: World, index = -1) {
   return JSON.parse(w.modelCalls.at(index)!.prompt) as {
     user_messages: string[];
     subagent_brief?: string;
+    recent_tool_calls?: unknown[];
     tool: string;
     input: unknown;
     facts?: { answers: unknown[] };

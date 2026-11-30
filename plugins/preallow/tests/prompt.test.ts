@@ -36,7 +36,14 @@ describe('judgePrompt', () => {
     const kept = messages(...turns);
     const call = { tool: 'Bash', input: { command: 'make migrate' }, messages: kept, cwd: '/w' };
     const [words, rest] = judgePrompt(call);
-    const other = judgePrompt({ ...call, tool: 'Edit', input: {}, brief: 'b', facts: {} });
+    const other = judgePrompt({
+      ...call,
+      tool: 'Edit',
+      input: {},
+      brief: 'b',
+      toolCalls: [{ tool: 'Read', input: '{}', text: 'contents' }],
+      facts: {},
+    });
     expect(other[0]).toEqual(words);
     expect([words!.cache, rest!.cache, other[1]!.cache]).toEqual([true, undefined, undefined]);
     expect(JSON.parse(joined([words!, rest!])).user_messages).toEqual(turns);

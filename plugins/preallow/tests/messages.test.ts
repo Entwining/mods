@@ -20,6 +20,7 @@ describe('what the judge reads', () => {
     await toolJudge($, 'Bash', bash('make'));
     expect(promptOf(w)).toEqual({
       user_messages: ['fix the tests', 'and push when green'],
+      recent_tool_calls: [],
       cwd: '/w',
       tool: 'Bash',
       input: { command: 'make' },

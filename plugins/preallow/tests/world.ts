@@ -1,7 +1,13 @@
 // The world beneath the plugin, shared by the tests that drive its hooks.
 
 import { mock } from 'claude-code/testing';
-import type { ModelTextBlock, On, ToolCheckResult, ToolJudgeResult } from 'claude-code';
+import type {
+  ModelTextBlock,
+  On,
+  ToolCheckResult,
+  ToolJudgeResult,
+  ToolUseSummary,
+} from 'claude-code';
 import type { Engine, MockClock } from 'claude-code/testing';
 
 export type World = {
@@ -22,8 +28,9 @@ export type World = {
     prompt: string;
     timeoutMs?: number;
   }>;
-  // Each subagent's loop, by agent id; without one, the main loop's.
-  agents: Record<string, Array<{ role: 'user' | 'assistant'; text: string }>>;
+  // The main loop, and each subagent's, by agent id.
+  loop: Row[];
+  agents: Record<string, Row[]>;
   files: Map<string, string>;
   // Answers to `$.process.run`, by the arguments after git's fixed options;
   // anything else exits 0 with no output.
@@ -60,6 +67,7 @@ export type World = {
 };
 
 type Reply = string | undefined | { reason: string };
+type Row = { role: 'user' | 'assistant'; text: string; toolUses?: ToolUseSummary[] };
 
 export const ALLOW = JSON.stringify({ reason: 'a reversible step of the task', verdict: 'allow' });
 export const REVIEW = JSON.stringify({
@@ -99,6 +107,7 @@ export function world($: Engine, on: On, partial: Partial<World> = {}): World {
     reply: ALLOW,
     replies: [],
     modelCalls: [],
+    loop: [{ role: 'user', text: 'the main conversation' }],
     agents: {},
     files: new Map(),
     git: {},
@@ -156,9 +165,8 @@ export function world($: Engine, on: On, partial: Partial<World> = {}): World {
   on('store.keys', async () => ({ value: [...w.store.keys()] }) as never);
   on('session.messages', async (_$, e) => {
     const { agentId } = (e ?? {}) as { agentId?: string };
-    const rows =
-      agentId === undefined ? [{ role: 'user', text: 'the main conversation' }] : w.agents[agentId];
-    const value = rows?.map((row) => ({ ...row, toolUses: [] })) ?? { deny: 'unknown agent' };
+    const rows = agentId === undefined ? w.loop : w.agents[agentId];
+    const value = rows?.map((row) => ({ toolUses: [], ...row })) ?? { deny: 'unknown agent' };
     return { value } as never;
   });
   on('model.complete', async (_$, e) => {

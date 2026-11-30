@@ -40,20 +40,20 @@ export function clip(text: string, max: number): string {
 // stays bounded whatever it holds.
 const size = (turn: string) => JSON.stringify(turn).length;
 
-// A message clipped until its JSON text fits `TURN_CHARS`, so the first
-// message always leaves room for the newest.
-function clipTurn(text: string): string {
-  let max = TURN_CHARS;
-  let turn = clip(text, max);
-  while (size(turn) > TURN_CHARS) {
-    max = Math.floor((max * TURN_CHARS) / size(turn));
-    turn = clip(text, max);
+// A text clipped until its JSON text fits `max`, so a message kept first
+// always leaves room for the newest.
+export function clipJson(text: string, max: number): string {
+  let chars = max;
+  let clipped = clip(text, chars);
+  while (size(clipped) > max) {
+    chars = Math.floor((chars * max) / size(clipped));
+    clipped = clip(text, chars);
   }
-  return turn;
+  return clipped;
 }
 
 export function addTurn(conversation: UserMessages, text: string): UserMessages {
-  const [first, ...rest] = [...conversation.turns, clipTurn(text)];
+  const [first, ...rest] = [...conversation.turns, clipJson(text, TURN_CHARS)];
   let room = TURNS_CHARS - size(first!);
 
   // Each kept turn also costs the comma that separates it, so many short
