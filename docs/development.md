@@ -4,7 +4,7 @@ Requires [Bun](https://bun.sh). The pinned `@anthropic-ai/claude-code` dev depen
 
 ```sh
 bun install
-bun run check   # format check, lint, plugin validation, tests
+bun run check   # format check, lint, plugin validation, tests, source scan, core typecheck
 bun run fmt     # format in place
 ```
 
