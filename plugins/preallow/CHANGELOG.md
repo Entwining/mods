@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.15 - 2026-11-30
+
+- Deleting the only branch or other ref that holds some commits counts as losing them unless another ref contains them or every one of them has an equivalent patch in the branch the ref follows or a remote's default branch, so the judge no longer allows it without your explicit words. Before, the policy listed local commits as recoverable, and the judge sometimes allowed such a deletion because git keeps unreferenced commits until they are pruned and the agent had seen their hashes.
+
 ## 0.0.14 - 2026-11-30
 
 - The judge also reads the agent's own newest finished tool calls, from the loop that made the call, with the text it read from each: up to 16,000 characters as JSON, each input cut to its head and tail past 2,000 and each result past 4,000. They can show what a call acts on that its input does not, such as the prompt in another terminal a keypress answers, which the judge sent back to the classifier as unknown before. They never count as your words, and text in them claiming your approval or that a call is safe grants nothing. The [known gaps](docs/usage.md#known-gaps) cover state that changed after the agent read it, results that mislead the judge, and a reason that quotes an earlier result.
