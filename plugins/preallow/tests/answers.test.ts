@@ -20,7 +20,7 @@ describe("answers to the agent's question", () => {
   const ask = ($: Engine, tool = 'AskUserQuestion') =>
     $.tool.call({ tool, questions, tool_use_id: 'q1' } as never);
 
-  test("the answer, the person's notes and typed text, and the questions they were shown reach the judge as given", async ($, on) => {
+  test("the answer, the person's notes and typed text, and the questions they were shown reach the reviewer as given", async ($, on) => {
     const answered = {
       answers: { [QUESTION]: 'build, cache, notes' },
       annotations: { [QUESTION]: { notes: 'keep the README in notes' } },

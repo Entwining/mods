@@ -1,5 +1,5 @@
-// Facts the judge asks for when a call's recoverability turns on the state
-// of files or git refs: a fixed set of read-only queries. The judge's
+// Facts the reviewer asks for when a call's recoverability turns on the state
+// of files or git refs: a fixed set of read-only queries. The reviewer's
 // strings reach git only as absolute paths or as checked ref names, so it
 // chooses what to look at, never what runs.
 
@@ -23,7 +23,7 @@ export type Host = {
 
 export const MAX_REQUESTS = 4;
 
-// Rejects when any query cannot run, so the judge never decides on half the
+// Rejects when any query cannot run, so the reviewer never decides on half the
 // facts it asked for.
 export async function gatherFacts(host: Host, requests: readonly FactRequest[]) {
   return {

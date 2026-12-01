@@ -3,14 +3,14 @@ import { describe, expect, test } from 'claude-code/testing';
 import { bash, toolJudge, promptOf, say } from './session.ts';
 import { world } from './world.ts';
 
-describe('facts through the judge', () => {
+describe('facts through the reviewer', () => {
   const CHECK = JSON.stringify({
     reason: 'whether the reset discards uncommitted work',
     verdict: 'check',
     check: [{ path: '/w' }, { repo: '/w', ref: 'origin/topic' }],
   });
 
-  test('the judge decides again with what the checks found', async ($, on) => {
+  test('the reviewer decides again with what the checks found', async ($, on) => {
     const w = world($, on, {
       replies: [CHECK],
       git: {

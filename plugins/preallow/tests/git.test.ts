@@ -45,7 +45,7 @@ describe('git', () => {
       // Git's own words for "not a repository" are matched in English.
       expect(env.LC_ALL).toBe('C');
       expect(timeoutMs).toBeGreaterThan(0);
-      // What the judge named never reaches git as an option.
+      // What the reviewer named never reaches git as an option.
       for (const arg of argv.filter((arg) => arg.includes('output')))
         expect(arg.startsWith('-')).toBe(false);
     }

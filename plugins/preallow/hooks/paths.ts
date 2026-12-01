@@ -1,4 +1,4 @@
-// Facts about a path the judge names: whether it exists, how many of its
+// Facts about a path the reviewer names: whether it exists, how many of its
 // files changed before the session began, and its git status.
 
 import type { Host } from './facts.ts';

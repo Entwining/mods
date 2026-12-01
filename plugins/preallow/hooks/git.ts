@@ -20,7 +20,7 @@ const GIT = [
   '-c',
   'protocol.allow=never',
 ] as const;
-// A ref name the judge gives may not pose as an option.
+// A ref name the reviewer gives may not pose as an option.
 const REF_NAME = /^[^-\s][^\s]*$/;
 
 export const isRefName = (value: unknown): value is string =>

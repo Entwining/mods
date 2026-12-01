@@ -1,5 +1,5 @@
-// The judge: one policy for every tool, applied by a model to the call and to
-// what the user said. `judge` is one stage and takes the model call, the fact
+// Auto review: one policy for every tool, applied by a model to the call and to
+// what the user said. `review` is one stage and takes the model call, the fact
 // reader, and the clock as functions, so an evaluation outside the engine runs
 // the same prompt, parsing, retries, and checks; `stages.ts` binds them to the
 // session for each stage.
@@ -15,11 +15,11 @@ import type {
 
 import { recentCalls, type ToolCall } from './calls.ts';
 import type { FactRequest } from './facts.ts';
-import { JUDGE_SYSTEM } from './policy.ts';
+import { REVIEW_SYSTEM } from './policy.ts';
 import { parseVerdict, type Reply } from './verdict.ts';
 import { clip, keptMessages, userMessages, type UserMessages } from './messages.ts';
 
-export type JudgeCase = {
+export type ReviewCase = {
   tool: string;
   input: unknown;
   messages: UserMessages;
@@ -29,45 +29,45 @@ export type JudgeCase = {
   toolCalls?: readonly ToolCall[];
   // The directory the call's loop runs in.
   cwd?: string;
-  // Answers to the checks the judge asked for.
+  // Answers to the checks the reviewer asked for.
   facts?: unknown;
 };
 
 export type Verdict = {
   verdict: 'allow' | 'review';
   reason: string;
-  // Whether the model answered, false too when the judge's time ran out
+  // Whether the model answered, false too when the review's time ran out
   // before the call after a check; when it did not answer, why; and the
   // failures retried before it.
   isAnswered: boolean;
   failure?: string;
   retried?: string[];
-  // What the judge asked to check, and what it was told.
+  // What the reviewer asked to check, and what it was told.
   checks?: readonly FactRequest[];
   facts?: unknown;
   // What each model call cost.
   usage: ModelUsage[];
 };
 
-export type JudgeHost = {
+export type ReviewHost = {
   // One model call; the caller chooses the model, effort, and reply cap.
   complete: (
     request: Pick<ModelCompleteRequest, 'system' | 'prompt' | 'timeoutMs'>,
   ) => Promise<ModelCompleteResult>;
   // Answers the checks; rejects when the facts cannot be read.
   gather: (requests: readonly FactRequest[]) => Promise<unknown>;
-  // The clock the judge's time limit and the wait before a retry run on.
+  // The clock the review's time limit and the wait before a retry run on.
   now: () => Promise<number>;
   sleep: (ms: number) => Promise<void>;
 };
 
 const BRIEF_CHARS = 8000;
-// A judge that has not answered by then, retries included, answers review,
-// which the second stage, if there is one, judges again.
-const JUDGE_TIMEOUT_MS = 90_000;
+// A review that has not answered by then, retries included, answers review,
+// which the second stage, if there is one, reviews again.
+const REVIEW_TIMEOUT_MS = 90_000;
 // A model call that has not answered by then has stalled: one made right
 // after it answers in seconds, so it is cut here and made again instead of
-// holding the tool call for the judge's whole time.
+// holding the tool call for the review's whole time.
 const CALL_TIMEOUT_MS = 45_000;
 // Empty replies come between replies to prompts of the same size seconds
 // apart, so a call made again shortly after usually gets one. The wait, unlike
@@ -85,7 +85,7 @@ const TRANSIENT = new Set<ModelApiError>(['rate_limit', 'overloaded', 'server_er
 // `system` is found only while the prompt opens the same way. The call's
 // fields follow. Joined, the blocks are the document, so text inside a
 // message cannot pose as another field.
-export function judgePrompt(call: JudgeCase): ModelTextBlock[] {
+export function reviewPrompt(call: ReviewCase): ModelTextBlock[] {
   const words = { user_messages: keptMessages(call.messages) };
   const document = JSON.stringify(
     {
@@ -109,15 +109,15 @@ type Run = { deadline: number; usage: ModelUsage[]; retried: string[] };
 
 // The model's reply, or why it gave none. A call that failed in a way a later
 // call can get past, or ran out its own time, is made once more while the
-// judge's time lasts; one the person cut short or refused for what it asked
+// review's time lasts; one the person cut short or refused for what it asked
 // is not. The engine reports a call cut by its time limit and one cut by the
 // person the same way, so the time it took tells them apart.
 async function ask(
-  host: JudgeHost,
-  call: JudgeCase,
+  host: ReviewHost,
+  call: ReviewCase,
   run: Run,
 ): Promise<Reply | { failure: string }> {
-  const prompt = judgePrompt(call);
+  const prompt = reviewPrompt(call);
   for (let retry = false; ; retry = true) {
     const startedAt = await host.now();
     const timeoutMs = Math.min(run.deadline - startedAt, CALL_TIMEOUT_MS);
@@ -125,7 +125,7 @@ async function ask(
     let result: ModelCompleteResult;
     try {
       result = await host.complete({
-        system: [{ text: JUDGE_SYSTEM, cache: true }],
+        system: [{ text: REVIEW_SYSTEM, cache: true }],
         prompt,
         timeoutMs,
       });
@@ -154,10 +154,10 @@ async function ask(
   }
 }
 
-// One round of checks at most: the judge decides with the facts it asked
+// One round of checks at most: the reviewer decides with the facts it asked
 // for, and answers review when they cannot be read or still leave it unsure.
-export async function judge(call: JudgeCase, host: JudgeHost): Promise<Verdict> {
-  const run: Run = { deadline: (await host.now()) + JUDGE_TIMEOUT_MS, usage: [], retried: [] };
+export async function review(call: ReviewCase, host: ReviewHost): Promise<Verdict> {
+  const run: Run = { deadline: (await host.now()) + REVIEW_TIMEOUT_MS, usage: [], retried: [] };
   const spent = () => ({
     usage: run.usage,
     ...(run.retried.length > 0 ? { retried: run.retried } : {}),
@@ -210,14 +210,14 @@ async function loopOf($: EngineInterface, agentId: string | undefined) {
   return Array.isArray(rows) ? rows : undefined;
 }
 
-// What the judge reads about a call before any check, and the ids of the
+// What the reviewer reads about a call before any check, and the ids of the
 // earlier calls it reads, for the log.
-export async function judgeCase(
+export async function reviewCase(
   $: EngineInterface,
   tool: string,
   input: unknown,
   agentId: string | undefined,
-): Promise<JudgeCase & { cwd: string; toolUseIds?: string[] }> {
+): Promise<ReviewCase & { cwd: string; toolUseIds?: string[] }> {
   const [messages, rows, cwd] = await Promise.all([
     userMessages($),
     loopOf($, agentId),

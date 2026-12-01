@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.16 - 2026-12-01
+
+- The judge is now called auto review, in the docs, the `/config` titles (Review model, Review effort), and the log: a call auto review was asked about is logged as `reviewed`, where it was `judged`. What it allows and the settings' keys are unchanged.
+
 ## 0.0.15 - 2026-11-30
 
 - Deleting the only branch or other ref that holds some commits counts as losing them unless another ref contains them or every one of them has an equivalent patch in the branch the ref follows or a remote's default branch, so the judge no longer allows it without your explicit words. Before, the policy listed local commits as recoverable, and the judge sometimes allowed such a deletion because git keeps unreferenced commits until they are pruned and the agent had seen their hashes.

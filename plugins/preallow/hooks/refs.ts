@@ -1,4 +1,4 @@
-// Facts about a ref the judge names: its commit, which refs hold it, and
+// Facts about a ref the reviewer names: its commit, which refs hold it, and
 // what of it no other ref holds.
 
 import type { Host } from './facts.ts';
@@ -8,7 +8,7 @@ import { absolute, iso, sample } from './paths.ts';
 // Of the commits only one ref holds, how many have an equivalent patch, the
 // same change with whitespace aside, in the branch the ref follows or in a
 // remote's default branch, where a merged pull request's commits land rebased
-// or cherry-picked; git's config and refs choose them, never the judge.
+// or cherry-picked; git's config and refs choose them, never the reviewer.
 // Patches compare one commit at a time, so a series squashed into one commit,
 // or a rebase that resolved conflicts, finds none, and merge commits are
 // never compared.

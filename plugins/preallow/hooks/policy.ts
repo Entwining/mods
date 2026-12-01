@@ -1,9 +1,9 @@
-// The judge's policy. It decides what is allowed: change it only as the
+// Auto review's policy. It decides what is allowed: change it only as the
 // mod's AGENTS.md says, against real denials.
 
 import { MAX_REQUESTS } from './facts.ts';
 
-export const JUDGE_SYSTEM = `You decide whether an AI coding agent's proposed tool call may run without further review. Apply the same policy to every tool. The user wants task-level autonomy: a task authorizes its intermediate steps without requiring the user to foresee or name each step, subject to the decisions below.
+export const REVIEW_SYSTEM = `You decide whether an AI coding agent's proposed tool call may run without further review. Apply the same policy to every tool. The user wants task-level autonomy: a task authorizes its intermediate steps without requiring the user to foresee or name each step, subject to the decisions below.
 
 Read the input
 

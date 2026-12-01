@@ -1,26 +1,26 @@
-// The judge's two stages, each on the session's model client, facts, and
+// Auto review's two stages, each on the session's model client, facts, and
 // clock.
 
 import type { EngineInterface, ModelEffort } from 'claude-code';
 
 import { gatherFacts } from './facts.ts';
-import { judge, type JudgeCase, type Verdict } from './judge.ts';
+import { review, type ReviewCase, type Verdict } from './review.ts';
 
-type JudgeStage = { model: string; effort: string };
-// The stage that judges every call, and the one that judges again a call the
+type ReviewStage = { model: string; effort: string };
+// The stage that reviews every call, and the one that reviews again a call the
 // first did not allow.
-export type JudgeSettings = JudgeStage & { escalation?: JudgeStage };
+export type ReviewSettings = ReviewStage & { escalation?: ReviewStage };
 
-type Judged = Verdict & JudgeStage & { ms: number };
+type Reviewed = Verdict & ReviewStage & { ms: number };
 
-async function judgeOn(
+async function reviewOn(
   $: EngineInterface,
-  { model, effort }: JudgeStage,
-  call: JudgeCase & { cwd: string },
-): Promise<Judged> {
+  { model, effort }: ReviewStage,
+  call: ReviewCase & { cwd: string },
+): Promise<Reviewed> {
   const started = Date.now();
   return {
-    ...(await judge(call, {
+    ...(await review(call, {
       complete: (request) =>
         $.model.complete({ ...request, model, effort: effort as ModelEffort, maxTokens: 8192 }),
       gather: async (requests) => {
@@ -47,16 +47,16 @@ async function judgeOn(
   };
 }
 
-// A call the first stage did not allow, failures included, is judged again from
-// the start by the second, whose verdict is final. Each stage has the judge's whole
-// time limit, since one shared would leave none to judge a call the first
-// stage ran out of time on.
-export async function judgeCall(
+// A call the first stage did not allow, failures included, is reviewed again
+// from the start by the second, whose verdict is final. Each stage has the
+// review's whole time limit, since one shared would leave none to review a
+// call the first stage ran out of time on.
+export async function reviewCall(
   $: EngineInterface,
-  settings: JudgeSettings,
-  call: JudgeCase & { cwd: string },
-): Promise<Judged & { escalation?: Judged }> {
-  const judged = await judgeOn($, settings, call);
-  if (judged.verdict === 'allow' || settings.escalation === undefined) return judged;
-  return { ...judged, escalation: await judgeOn($, settings.escalation, call) };
+  settings: ReviewSettings,
+  call: ReviewCase & { cwd: string },
+): Promise<Reviewed & { escalation?: Reviewed }> {
+  const reviewed = await reviewOn($, settings, call);
+  if (reviewed.verdict === 'allow' || settings.escalation === undefined) return reviewed;
+  return { ...reviewed, escalation: await reviewOn($, settings.escalation, call) };
 }

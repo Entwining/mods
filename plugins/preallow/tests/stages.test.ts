@@ -1,14 +1,14 @@
 import { describe, expect, test } from 'claude-code/testing';
 
-import { JUDGE_SYSTEM } from '../hooks/policy.ts';
+import { REVIEW_SYSTEM } from '../hooks/policy.ts';
 import { bash, toolJudge } from './session.ts';
 import { ALLOW, REVIEW, usageOf, world } from './world.ts';
 
 const checkReply = (ref: string) =>
   JSON.stringify({ reason: 'unsure', verdict: 'check', check: [{ repo: '/w', ref }] });
 
-describe('the judge stages', () => {
-  test('only a call the first stage did not allow, failures included, is judged again from the start, and that verdict is final', async ($, on) => {
+describe('the review stages', () => {
+  test('only a call the first stage did not allow, failures included, is reviewed again from the start, and that verdict is final', async ($, on) => {
     const w = world($, on, {
       git: {
         // A missing ref.
@@ -58,7 +58,7 @@ describe('the judge stages', () => {
   });
 
   test(
-    'a judge model the user set has no second stage, whatever escalation effort is set',
+    'a review model the user set has no second stage, whatever escalation effort is set',
     { options: { model: 'some-model-id', escalation_effort: 'some-effort' } },
     async ($, on) => {
       const w = world($, on, { reply: REVIEW });
@@ -86,7 +86,7 @@ describe('the judge stages', () => {
       ]);
       for (const { timeoutMs, systemBlocks } of w.modelCalls) {
         expect(timeoutMs).toBeGreaterThan(0);
-        expect(systemBlocks).toEqual([{ text: JUDGE_SYSTEM, cache: true }]);
+        expect(systemBlocks).toEqual([{ text: REVIEW_SYSTEM, cache: true }]);
       }
     },
   );

@@ -1,13 +1,13 @@
 import type { Register, ToolJudgeResult } from 'claude-code';
 
-import { judgeCase, judgePrompt } from './judge.ts';
-import { judgeCall, type JudgeSettings } from './stages.ts';
+import { reviewCase, reviewPrompt } from './review.ts';
+import { reviewCall, type ReviewSettings } from './stages.ts';
 import { loggedInput, record } from './log.ts';
 import { rerunWarning, screen, WITHHELD } from './screen.ts';
 import { ANSWER_PREFIX, remember } from './messages.ts';
 
-const JUDGE_MODEL = 'haiku';
-const JUDGE_EFFORT = 'high';
+const REVIEW_MODEL = 'haiku';
+const REVIEW_EFFORT = 'high';
 const ESCALATION_MODEL = 'opus';
 const ESCALATION_EFFORT = 'medium';
 
@@ -19,7 +19,7 @@ const RESERVED_TOOLS = new Set(['SubagentHandback']);
 // another plugin's hook. Every field but the decision and its reason is
 // listed, so `bun run typecheck:core` fails on a field the engine adds until
 // it is marked here; a field marked false is read as information and leaves
-// the verdict to the judge.
+// the verdict to auto review.
 const OWNS_VERDICT = {
   plugin: true,
 } satisfies Record<Exclude<keyof ToolJudgeResult, 'decision' | 'reason'>, boolean>;
@@ -30,25 +30,25 @@ const ENGINE_REJECTION = 'Only the auto-mode classifier can allow';
 
 export const register: Register = (on, options) => {
   // The settings go to the model client as the user wrote them; a value it
-  // refuses fails that stage's judge call, which does not allow the call.
+  // refuses fails that stage's review call, which does not allow the call.
   // An emptied field counts as unset. The default models are a pair: someone
-  // who picks the judge's model is not given a second judge they did not pick.
+  // who picks the review model is not given a second review they did not pick.
   const setting = (key: string) => (options[key] as string | undefined) || undefined;
   const model = setting('model');
   const escalationModel =
     setting('escalation_model') ?? (model === undefined ? ESCALATION_MODEL : undefined);
-  const settings: JudgeSettings = {
-    model: model ?? JUDGE_MODEL,
-    effort: setting('effort') ?? JUDGE_EFFORT,
+  const settings: ReviewSettings = {
+    model: model ?? REVIEW_MODEL,
+    effort: setting('effort') ?? REVIEW_EFFORT,
     escalation:
       escalationModel === undefined
         ? undefined
         : { model: escalationModel, effort: setting('escalation_effort') ?? ESCALATION_EFFORT },
   };
-  // Calls the judge allowed, by tool_use_id, so their output is scanned
-  // before the model reads it; calls the judge leaves to the classifier when
+  // Calls the reviewer allowed, by tool_use_id, so their output is scanned
+  // before the model reads it; calls the reviewer leaves to the classifier when
   // they run again, after their output was redacted or withheld or the engine
-  // rejected the plugin's allow; and the digests of the judge's first prompt
+  // rejected the plugin's allow; and the digests of the reviewer's first prompt
   // for each call it left the classifier's denial or ask on.
   const allowedCalls = new Map<string, string>();
   const classifierCalls = new Set<string>();
@@ -69,7 +69,7 @@ export const register: Register = (on, options) => {
   });
 
   // The engine raises this only where auto mode is about to ask its
-  // classifier, and the judge runs only on what the classifier did not allow.
+  // classifier, and auto review runs only on what the classifier did not allow.
   on('tool.judge', async ($, e, next) => {
     const started = Date.now();
     const verdict = await next(e);
@@ -104,7 +104,7 @@ export const register: Register = (on, options) => {
     if (verdict.decision === 'allow') return leave('classified');
 
     // A session whose asks a host answers, and a tool an organization caps,
-    // keep their own approval: the judge stands in for neither.
+    // keep their own approval: auto review stands in for neither.
     if (e.approver === 'host') return leave('owned', { ownedBy: 'approver', approver: e.approver });
     if (e.ceiling !== undefined) return leave('owned', { ownedBy: 'ceiling', ceiling: e.ceiling });
     if (RESERVED_TOOLS.has(e.tool)) return leave('reserved');
@@ -125,43 +125,44 @@ export const register: Register = (on, options) => {
 
     const key = `${e.tool} ${JSON.stringify(e.input)}`;
     if (classifierCalls.has(key)) return leave('rerun');
-    const { toolUseIds, ...call } = await judgeCase($, e.tool, e.input, e.agentId);
-    // The judge's first prompt holds the call with the user's words, so a
-    // call the judge did not allow comes back the same until the user speaks
-    // again; judged again, it could be allowed where nothing lifted the
+    const { toolUseIds, ...call } = await reviewCase($, e.tool, e.input, e.agentId);
+    // The reviewer's first prompt holds the call with the user's words, so a
+    // call the reviewer did not allow comes back the same until the user speaks
+    // again; reviewed again, it could be allowed where nothing lifted the
     // classifier's verdict. The agent's earlier calls are left out: any call
-    // it makes in between changes them, which would let it judge the same call
-    // again. Kept as a digest: a prompt can run to a few hundred kilobytes.
+    // it makes in between changes them, which would let it get the same call
+    // reviewed again. Kept as a digest: a prompt can run to a few hundred
+    // kilobytes.
     const hash = await crypto.subtle.digest(
       'SHA-256',
       new TextEncoder().encode(
-        judgePrompt({ ...call, toolCalls: undefined })
+        reviewPrompt({ ...call, toolCalls: undefined })
           .map(({ text }) => text)
           .join(''),
       ),
     );
     const promptDigest = btoa(String.fromCharCode(...new Uint8Array(hash)));
     if (deniedCalls.has(promptDigest)) return leave('repeated');
-    const judged = await judgeCall($, settings, call);
+    const reviewed = await reviewCall($, settings, call);
     const details = {
       messages: { kept: call.messages.turns.length, leftOut: call.messages.leftOut },
       toolUseIds,
-      ...judged,
+      ...reviewed,
     };
-    const final = judged.escalation ?? judged;
+    const final = reviewed.escalation ?? reviewed;
     if (final.verdict !== 'allow') {
       deniedCalls.add(promptDigest);
-      return leave('judged', details);
+      return leave('reviewed', details);
     }
 
-    log('judged', details);
+    log('reviewed', details);
     allowedCalls.set(id, key);
     return { decision: 'allow', reason: `preallow: ${final.reason}` };
   });
 
   // The person's answer to the agent's question is kept with their words, as
   // the engine gives it: answers keyed by question, several chosen labels
-  // joined by commas that a label may also hold, so the judge reads them
+  // joined by commas that a label may also hold, so the reviewer reads them
   // against the questions the person was shown, which a hook may have
   // rewritten. A dialog that resolved while the person was away holds no
   // answer of theirs.

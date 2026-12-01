@@ -1,4 +1,4 @@
-// The user's words: the only source of their authorization the judge reads.
+// The user's words: the only source of their authorization the reviewer reads.
 
 import type { EngineInterface } from 'claude-code';
 
@@ -6,19 +6,19 @@ import type { EngineInterface } from 'claude-code';
 // keeps them: the first, which often sets the task, then the newest that fit,
 // each clipped to its head and tail; `leftOut` counts the messages between.
 // `addTurn` keeps a conversation in this form, so it stays bounded, and the
-// judge reads all of it for every call.
+// reviewer reads all of it for every call.
 export type UserMessages = { turns: readonly string[]; leftOut: number };
 
 export const NO_MESSAGES: UserMessages = { turns: [], leftOut: 0 };
 
 // Marks the user's answer to the agent's question among their words;
-// `JUDGE_SYSTEM` names it to say how a chosen option authorizes.
+// `REVIEW_SYSTEM` names it to say how a chosen option authorizes.
 export const ANSWER_PREFIX = "Answer to the agent's question: ";
 
 const TURN_CHARS = 16_000;
 const TURNS_CHARS = 64_000;
 
-// The kept messages as the judge reads them, oldest first, with a note where
+// The kept messages as the reviewer reads them, oldest first, with a note where
 // the store let messages go.
 export function keptMessages({ turns, leftOut }: UserMessages): readonly string[] {
   if (leftOut === 0) return turns;
@@ -105,7 +105,7 @@ let storeTail: Promise<void> = Promise.resolve();
 
 // Writes one at a time, so a message is never lost to a concurrent write: a
 // lost prohibition would let through a call the user ruled out. Each write
-// replaces the conversation's words whole, so the judge reads them as they
+// replaces the conversation's words whole, so the reviewer reads them as they
 // were before the message or after it, and a write the store refuses leaves
 // them as they were.
 export function remember($: EngineInterface, text: string): Promise<void> {

@@ -1,7 +1,7 @@
 {
   "name": "preallow",
-  "version": "0.0.15",
-  "description": "Lets Claude Code auto mode run the steps of the task you gave when its classifier blocks them: a model judge allows what is reversible or what you explicitly asked for",
+  "version": "0.0.16",
+  "description": "Lets Claude Code auto mode run the steps of the task you gave when its classifier blocks them: auto review allows what is reversible or what you explicitly asked for",
   "author": {
     "name": "Entwining"
   },
@@ -9,23 +9,23 @@
   "userConfig": {
     "model": {
       "type": "string",
-      "title": "Judge model",
-      "description": "The model the first judge runs on, for every call the auto-mode classifier blocks, passed to the model client as you write it: an alias or a full model id. Leave empty for the plugin's default pair, haiku with a second judge on opus. If you set it and leave Escalation model empty, there is no second judge."
+      "title": "Review model",
+      "description": "The model the first reviewer runs on, for every call the auto-mode classifier blocks, passed to the model client as you write it: an alias or a full model id. Leave empty for the plugin's default pair, haiku with a second reviewer on opus. If you set it and leave Escalation model empty, there is no second reviewer."
     },
     "effort": {
       "type": "string",
-      "title": "Judge effort",
-      "description": "How hard the first judge thinks, passed to the model client as you write it. Leave empty for the plugin's default."
+      "title": "Review effort",
+      "description": "How hard the first reviewer thinks, passed to the model client as you write it. Leave empty for the plugin's default."
     },
     "escalation_model": {
       "type": "string",
       "title": "Escalation model",
-      "description": "The model of a second judge for every call the first judge did not allow, failures included; it judges the call again from the start, and its verdict is final. Passed as you write it. Leave empty for opus when Judge model is empty too, or for no second judge when you set Judge model."
+      "description": "The model of a second reviewer for every call the first reviewer did not allow, failures included; it reviews the call again from the start, and its verdict is final. Passed as you write it. Leave empty for opus when Review model is empty too, or for no second reviewer when you set Review model."
     },
     "escalation_effort": {
       "type": "string",
       "title": "Escalation effort",
-      "description": "How hard the second judge thinks, passed to the model client as you write it. Leave empty for the plugin's default. Setting it does not add a second judge on its own."
+      "description": "How hard the second reviewer thinks, passed to the model client as you write it. Leave empty for the plugin's default. Setting it does not add a second reviewer on its own."
     }
   }
 }

@@ -4,7 +4,7 @@ import { bash, promptOf, say, toolJudge } from './session.ts';
 import { ALLOW, REVIEW, usageOf, world } from './world.ts';
 
 describe('tool.judge', () => {
-  test("a call the classifier denies is judged: the judge's allow runs it, and its review hands the denial up", async ($, on) => {
+  test("a call the classifier denies is reviewed: the reviewer's allow runs it, and its review hands the denial up", async ($, on) => {
     const w = world($, on);
     await say($, 'set up the build');
     const result = await toolJudge($, 'Bash', bash('make setup'), { approver: 'person' });
@@ -16,14 +16,14 @@ describe('tool.judge', () => {
     );
   });
 
-  test('a call the classifier allows is handed up without the judge', async ($, on) => {
+  test('a call the classifier allows is handed up without the reviewer', async ($, on) => {
     const w = world($, on, { classifier: { decision: 'allow', reason: 'synthetic allow' } });
     expect(await toolJudge($, 'Bash', bash('make'))).toEqual(w.classifier);
     expect(w.modelCalls).toHaveLength(0);
     expect((await w.logged(1))[0]).toMatchObject({ event: 'classified', tool: 'Bash' });
   });
 
-  test('a call the classifier gave no verdict on is judged, and its review hands the ask up', async ($, on) => {
+  test('a call the classifier gave no verdict on is reviewed, and its review hands the ask up', async ($, on) => {
     const w = world($, on, { classifier: { decision: 'ask', reason: 'synthetic outage' } });
     expect((await toolJudge($, 'Bash', bash('make'))).decision).toBe('allow');
     w.reply = REVIEW;
@@ -32,14 +32,14 @@ describe('tool.judge', () => {
     );
   });
 
-  test('the judge answers for every tool', async ($, on) => {
+  test('the reviewer answers for every tool', async ($, on) => {
     const w = world($, on);
     expect((await toolJudge($, 'Agent', { prompt: 'do it' })).decision).toBe('allow');
     expect((await toolJudge($, 'mcp__srv__send', { to: 'x' })).decision).toBe('allow');
     expect(w.modelCalls.map((_, i) => promptOf(w, i).tool)).toEqual(['Agent', 'mcp__srv__send']);
   });
 
-  test('a tool whose verdict the engine keeps never reaches the judge', async ($, on) => {
+  test('a tool whose verdict the engine keeps never reaches the reviewer', async ($, on) => {
     const w = world($, on);
     w.classifier = { decision: 'deny', reason: 'synthetic reason' };
     expect(await toolJudge($, 'SubagentHandback', {})).toEqual(w.classifier);
@@ -47,7 +47,7 @@ describe('tool.judge', () => {
     expect((await w.logged(1))[0]).toMatchObject({ event: 'reserved', tool: 'SubagentHandback' });
   });
 
-  test('a call run in the background never reaches the judge', async ($, on) => {
+  test('a call run in the background never reaches the reviewer', async ($, on) => {
     const w = world($, on);
     const dev = { command: 'npm run dev', run_in_background: true };
     expect(await toolJudge($, 'Bash', dev)).toEqual(w.classifier);
@@ -75,7 +75,7 @@ describe('tool.judge', () => {
     ]);
   });
 
-  test('empty network grants and search domain filters still reach the judge', async ($, on) => {
+  test('empty network grants and search domain filters still reach the reviewer', async ($, on) => {
     const w = world($, on);
     expect((await toolJudge($, 'Bash', { command: 'make', allowed_domains: [] })).decision).toBe(
       'allow',
@@ -87,7 +87,7 @@ describe('tool.judge', () => {
     expect(w.modelCalls).toHaveLength(2);
   });
 
-  test('a call the judge did not allow, made again unchanged, is left to the classifier until the user speaks', async ($, on) => {
+  test('a call the reviewer did not allow, made again unchanged, is left to the classifier until the user speaks', async ($, on) => {
     const w = world($, on, { reply: REVIEW });
     await say($, 'tidy the repository');
     const clean = bash('make clean');
@@ -109,15 +109,15 @@ describe('tool.judge', () => {
     expect(w.modelCalls).toHaveLength(5);
     const lines = await w.logged(5);
     expect(lines.map((line) => [line.event, line.tool_use_id])).toEqual([
-      ['judged', 't1'],
+      ['reviewed', 't1'],
       ['repeated', 't2'],
-      ['judged', 't3'],
-      ['judged', 't4'],
+      ['reviewed', 't3'],
+      ['reviewed', 't4'],
       ['repeated', 't5'],
     ]);
   });
 
-  test('a judge that gives no reply leaves the call to the classifier, saying why and what the call cost', async ($, on) => {
+  test('a reviewer that gives no reply leaves the call to the classifier, saying why and what the call cost', async ($, on) => {
     const w = world($, on, { reply: undefined });
     expect(await toolJudge($, 'Bash', bash('make'))).toEqual(w.classifier);
     const [line] = await w.logged(1);

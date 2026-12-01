@@ -1,4 +1,4 @@
-// Reading the judge's reply: what counts as an allow, and what a check may
+// Reading the reviewer's reply: what counts as an allow, and what a check may
 // ask for.
 
 import { MAX_REQUESTS, type FactRequest } from './facts.ts';

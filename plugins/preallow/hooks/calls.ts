@@ -1,5 +1,5 @@
 // The calling agent's own earlier tool calls: what it has already read of the
-// state a call acts on, such as the prompt a keypress answers. The judge
+// state a call acts on, such as the prompt a keypress answers. The reviewer
 // weighs them as evidence of that state and never as the user's words.
 
 import type { SessionMessage } from 'claude-code';
@@ -14,7 +14,7 @@ const TEXT_CHARS = 4000;
 const CALLS_CHARS = 16_000;
 
 // The newest answered calls that fit, oldest first, with their ids for the
-// log. A call still in flight, the judged one among them, has no text yet.
+// log. A call still in flight, the reviewed one among them, has no text yet.
 // The first call that does not fit ends the list, so an older call never
 // stands in for a newer one that may contradict it.
 export function recentCalls(rows: readonly SessionMessage[]): {

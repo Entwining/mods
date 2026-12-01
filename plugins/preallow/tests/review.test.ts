@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'claude-code/testing';
 import type { ModelApiError, ModelCompleteResult, ModelTextBlock } from 'claude-code';
 
-import { judge, type JudgeHost } from '../hooks/judge.ts';
+import { review, type ReviewHost } from '../hooks/review.ts';
 import { addTurn, NO_MESSAGES } from '../hooks/messages.ts';
 
 const messages = (...turns: string[]) => turns.reduce(addTurn, NO_MESSAGES);
@@ -31,11 +31,11 @@ const apiError = (error: ModelApiError, status: number | null): ModelCompleteRes
 });
 
 // A model that gives these results in turn, on a clock that moves only while
-// a call or the facts take their time and while the judge waits.
+// a call or the facts take their time and while the reviewer waits.
 function model(results: ModelCompleteResult[], callMs = 0, factsMs = 0) {
   let clock = 0;
   const calls: Array<{ prompt: string; startedAt: number; timeoutMs: number }> = [];
-  const host: JudgeHost = {
+  const host: ReviewHost = {
     complete: async ({ prompt, timeoutMs }) => {
       calls.push({
         prompt: joined(prompt as ModelTextBlock[]),
@@ -57,7 +57,7 @@ function model(results: ModelCompleteResult[], callMs = 0, factsMs = 0) {
   return { calls, host };
 }
 
-describe('judge', () => {
+describe('review', () => {
   const CALL = { tool: 'Bash', input: { command: 'rm -rf build' }, messages: messages('tidy up') };
   const CHECK = text(
     JSON.stringify({ reason: 'r', verdict: 'check', check: [{ path: '/w/build' }] }),
@@ -69,19 +69,19 @@ describe('judge', () => {
     failing.host.gather = async () => {
       throw new Error('timed out');
     };
-    const unavailable = await judge(CALL, failing.host);
+    const unavailable = await review(CALL, failing.host);
     expect([unavailable.verdict, failing.calls.length]).toEqual(['review', 1]);
   });
 
   test('an empty reply, or an API error the engine says may clear on its own, is asked once more', async () => {
     for (const failed of [EMPTY, apiError('overloaded', 529), apiError('server_error', null)]) {
       const { calls, host } = model([failed, ALLOW]);
-      expect(await judge(CALL, host)).toMatchObject({ verdict: 'allow', isAnswered: true });
+      expect(await review(CALL, host)).toMatchObject({ verdict: 'allow', isAnswered: true });
       expect(calls).toHaveLength(2);
       expect(calls[1]!.prompt).toBe(calls[0]!.prompt);
     }
     const twice = model([apiError('rate_limit', 429), EMPTY, ALLOW]);
-    expect(await judge(CALL, twice.host)).toEqual({
+    expect(await review(CALL, twice.host)).toEqual({
       verdict: 'review',
       reason: 'no reply',
       isAnswered: false,
@@ -91,9 +91,9 @@ describe('judge', () => {
     });
   });
 
-  test('a call that runs out its own time is made once more, and the judge says so when that one stalls too', async () => {
+  test('a call that runs out its own time is made once more, and the reviewer says so when that one stalls too', async () => {
     const stalled = model([ABORTED, ALLOW], 45_000);
-    expect(await judge(CALL, stalled.host)).toMatchObject({
+    expect(await review(CALL, stalled.host)).toMatchObject({
       verdict: 'allow',
       retried: ['timeout'],
     });
@@ -102,7 +102,7 @@ describe('judge', () => {
       [47_000, 43_000],
     ]);
     const twice = model([ABORTED, ABORTED], 45_000);
-    expect(await judge(CALL, twice.host)).toMatchObject({
+    expect(await review(CALL, twice.host)).toMatchObject({
       verdict: 'review',
       failure: 'timeout',
       retried: ['timeout'],
@@ -115,7 +115,7 @@ describe('judge', () => {
       [apiError('invalid_request', 400), 'api-error invalid_request (400)'],
     ] as const) {
       const { calls, host } = model([failed, ALLOW]);
-      const verdict = await judge(CALL, host);
+      const verdict = await review(CALL, host);
       expect([verdict.verdict, verdict.failure, verdict.retried, calls.length]).toEqual([
         'review',
         failure,
@@ -130,16 +130,16 @@ describe('judge', () => {
     host.complete = async () => {
       throw new Error('synthetic refusal of the effort');
     };
-    expect(await judge(CALL, host)).toMatchObject({
+    expect(await review(CALL, host)).toMatchObject({
       verdict: 'review',
       isAnswered: false,
       failure: 'Error: synthetic refusal of the effort',
     });
   });
 
-  test("the judge's calls, retries included, end within its time limit", async () => {
+  test("the reviewer's calls, retries included, end within its time limit", async () => {
     const slow = model([CHECK, EMPTY, ALLOW], 40_000);
-    expect((await judge(CALL, slow.host)).verdict).toBe('allow');
+    expect((await review(CALL, slow.host)).verdict).toBe('allow');
     expect(slow.calls.map(({ startedAt, timeoutMs }) => [startedAt, timeoutMs])).toEqual([
       [0, 45_000],
       [40_000, 45_000],
@@ -148,12 +148,12 @@ describe('judge', () => {
 
     // No time left to wait and call again, or to ask about the facts.
     const late = model([EMPTY, ALLOW], 89_000);
-    expect(await judge(CALL, late.host)).toMatchObject({
+    expect(await review(CALL, late.host)).toMatchObject({
       verdict: 'review',
       failure: 'empty-reply',
     });
     const facts = model([CHECK, ALLOW], 80_000, 10_000);
-    expect(await judge(CALL, facts.host)).toMatchObject({ verdict: 'review', failure: 'timeout' });
+    expect(await review(CALL, facts.host)).toMatchObject({ verdict: 'review', failure: 'timeout' });
     expect([late.calls.length, facts.calls.length]).toEqual([1, 1]);
   });
 });

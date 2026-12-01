@@ -16,7 +16,7 @@ export type World = {
   core: ToolCheckResult;
   classifier: ToolJudgeResult;
   classifierMs: number;
-  // The judge's reply: its text; undefined answers an API error the engine
+  // The reviewer's reply: its text; undefined answers an API error the engine
   // classes as an invalid request, and an object answers no text for the
   // reason it gives. Queued replies are given first, one per model call.
   reply: Reply;
@@ -79,7 +79,7 @@ export const LOG = '/home/u/.claude/preallow/s1.jsonl';
 export const REJECTION =
   "Only the auto-mode classifier can allow mcp__srv__handoff: an allow of type 'hook' is not the classifier's verdict";
 
-// What the judge model's nth call costs, distinct for each call so a usage
+// What the review model's nth call costs, distinct for each call so a usage
 // entry dropped or counted twice shows.
 export const usageOf = (n: number) => ({
   input_tokens: n,

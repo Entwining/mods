@@ -57,7 +57,7 @@ describe('recentCalls', () => {
 });
 
 describe('the calling loop', () => {
-  test("a call's judge reads what its own loop already read, and the log names those calls", async ($, on) => {
+  test("a call's reviewer reads what its own loop already read, and the log names those calls", async ($, on) => {
     const w = world($, on);
     w.loop = [{ role: 'user', text: 'the task' }, turn(CAPTURE), turn(use('t1', ENTER.command))];
     w.agents = { a1: [{ role: 'user', text: 'the brief' }, turn(use('s1', 'cat notes', 'notes'))] };
@@ -69,7 +69,7 @@ describe('the calling loop', () => {
     expect(promptOf(w).recent_tool_calls).toEqual([
       { tool: 'Bash', input: '{"command":"cat notes"}', text: 'notes' },
     ]);
-    // A loop the engine cannot give leaves the judge, and the log, without
+    // A loop the engine cannot give leaves the reviewer, and the log, without
     // any, not with an empty list.
     await toolJudge($, 'Bash', ENTER, { tool_use_id: 't3', agentId: 'gone' });
     expect(promptOf(w).recent_tool_calls).toBeUndefined();
@@ -77,7 +77,7 @@ describe('the calling loop', () => {
     expect(lines.map((line) => line.toolUseIds)).toEqual([['c1'], ['s1'], undefined]);
   });
 
-  test('a call the judge did not allow is left to the classifier when made again after other calls', async ($, on) => {
+  test('a call the reviewer did not allow is left to the classifier when made again after other calls', async ($, on) => {
     const w = world($, on, { reply: REVIEW });
     w.loop = [turn(CAPTURE)];
     await toolJudge($, 'Bash', ENTER);

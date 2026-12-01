@@ -6,7 +6,7 @@ import { ENGINE_VERSION, LOG, REJECTION, usageOf, world } from './world.ts';
 const LOG_PART_1 = '/home/u/.claude/preallow/s1.1.jsonl';
 
 describe('the log', () => {
-  test("each call is logged with the classifier's verdict, why, and how long it took, and with the judge's verdict and how many of the user's messages it read", async ($, on) => {
+  test("each call is logged with the classifier's verdict, why, and how long it took, and with the reviewer's verdict and how many of the user's messages it read", async ($, on) => {
     const w = world($, on, { classifierMs: 30 });
     await say($, 'set up the build');
     await toolJudge($, 'Bash', bash('make setup'));
@@ -19,7 +19,7 @@ describe('the log', () => {
       line!.messages,
       line!.engine,
     ]).toEqual([
-      'judged',
+      'reviewed',
       'Bash',
       'allow',
       '{"command":"make setup"}',
@@ -30,7 +30,7 @@ describe('the log', () => {
     expect([decision, reason]).toEqual([w.classifier.decision, w.classifier.reason]);
     expect(ms).toBeGreaterThanOrEqual(30);
 
-    // A line without the judge carries the classifier's verdict too.
+    // A line without the reviewer carries the classifier's verdict too.
     w.classifier = { decision: 'allow', reason: 'synthetic allow' };
     await toolJudge($, 'Bash', bash('make'), { tool_use_id: 't2' });
     expect((await w.logged(2))[1]).toMatchObject({
@@ -39,7 +39,7 @@ describe('the log', () => {
     });
   });
 
-  test('a judged line carries what each judge call cost and the settings it ran on', async ($, on) => {
+  test('a reviewed line carries what each review call cost and the settings it ran on', async ($, on) => {
     const w = world($, on, {
       replies: [JSON.stringify({ reason: 'r', verdict: 'check', check: [{ path: '/w' }] })],
     });
@@ -59,7 +59,7 @@ describe('the log', () => {
     expect(result.text).toBe(REJECTION);
     const lines = await w.logged(2);
     expect(lines.map((line) => [line.event, line.tool_use_id, line.verdict])).toEqual([
-      ['judged', 't1', 'allow'],
+      ['reviewed', 't1', 'allow'],
       ['rejected', 't1', undefined],
     ]);
     expect(lines[1]!.reason).toBe(REJECTION);
@@ -77,7 +77,7 @@ describe('the log', () => {
     // A later line, so a wrong `rejected` line for t1 would come before it.
     await call('t2');
     const lines = await w.logged(2);
-    expect(lines.map((line) => line.event)).toEqual(['judged', 'judged']);
+    expect(lines.map((line) => line.event)).toEqual(['reviewed', 'reviewed']);
   });
 
   test('decisions made at once are all logged', async ($, on) => {
@@ -107,7 +107,7 @@ describe('the log', () => {
   });
 
   test('a full log part rolls over to the next, and a long input is cut', async ($, on) => {
-    const full = `${JSON.stringify({ event: 'judged', input: 'x'.repeat(1000) })}\n`.repeat(1000);
+    const full = `${JSON.stringify({ event: 'reviewed', input: 'x'.repeat(1000) })}\n`.repeat(1000);
     const w = world($, on, { files: new Map([[LOG, full]]) });
     await toolJudge($, 'Bash', bash('x'.repeat(5000)));
     const [line] = await w.logged(1, LOG_PART_1);

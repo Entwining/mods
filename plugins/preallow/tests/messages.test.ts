@@ -7,7 +7,7 @@ import { world } from './world.ts';
 // A conversation's words as the store keeps them, `at` its last write.
 const kept = (at: number, ...turns: string[]) => ({ turns, leftOut: 0, at });
 
-describe('what the judge reads', () => {
+describe('what the reviewer reads', () => {
   test('only what the user typed counts as their words', async ($, on) => {
     const w = world($, on);
     await say($, 'fix the tests');
@@ -85,7 +85,7 @@ describe('what the judge reads', () => {
     expect(turnsOf(w)).toEqual(['earlier', 'later']);
   });
 
-  test('a judge reading while a message is being written reads the words before it, never none', async ($, on) => {
+  test('a reviewer reading while a message is being written reads the words before it, never none', async ($, on) => {
     const w = world($, on, { store: new Map([['turns:s1', kept(0, 'do not push')]]) });
     let release = () => {};
     const writing = new Promise<void>((resolve) => {

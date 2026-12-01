@@ -1,5 +1,5 @@
 // What the output of a call the plugin allowed must not put in front of the
-// model. The judge decides before the call runs and cannot see what it will
+// model. The reviewer decides before the call runs and cannot see what it will
 // print, and the classifier, which weighs that, did not allow the call.
 
 import type { EngineInterface, ToolCallResult } from 'claude-code';

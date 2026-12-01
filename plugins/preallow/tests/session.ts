@@ -1,4 +1,4 @@
-// What a session raises at the plugin, and what the judge was asked.
+// What a session raises at the plugin, and what the reviewer was asked.
 
 import type { Engine } from 'claude-code/testing';
 import type { ToolJudgeResult } from 'claude-code';
