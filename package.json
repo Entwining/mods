@@ -15,7 +15,7 @@
     "gitleaks": "bun scripts/gitleaks.ts && oxfmt plugins/preallow/hooks/gitleaks.generated.ts"
   },
   "devDependencies": {
-    "@anthropic-ai/claude-code": "2.1.332",
+    "@anthropic-ai/claude-code": "2.1.335",
     "oxfmt": "0.80.0",
     "oxlint": "1.95.0",
     "typescript": "7.0.2"
