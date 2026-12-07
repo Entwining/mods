@@ -2,9 +2,9 @@
 
 Claude Code plugins by Entwining, published as the marketplace `entwining-claude-marketplace`.
 
-## Let task steps run in auto mode
+## Plugins
 
-[preallow](plugins/preallow) reviews the calls Claude Code's auto-mode classifier blocks with a model. Calls it allows run anyway. Other calls keep Claude Code's native approval flow.
+- [`preallow`](plugins/preallow) - Reviews the calls Claude Code's auto-mode classifier blocks with a model. Calls it allows run anyway; other calls keep Claude Code's native approval flow.
 
 ## Install
 
