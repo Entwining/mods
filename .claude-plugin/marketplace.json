@@ -1,6 +1,6 @@
 {
-  "name": "entwining-mods",
-  "description": "Claude Code mods by Entwining",
+  "name": "entwining-claude-marketplace",
+  "description": "Claude Code plugins by Entwining",
   "owner": { "name": "Entwining" },
   "plugins": [
     {

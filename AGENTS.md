@@ -1,6 +1,6 @@
 # Repository instructions
 
-This repository is the `entwining-mods` Claude Code marketplace. Each mod is a plugin under `plugins/<mod>/`, listed in `.claude-plugin/marketplace.json`, with its own `README.md`, `LICENSE`, and, where it has invariants beyond this file, an `AGENTS.md`. Read the mod's `AGENTS.md` before changing that mod.
+This repository is a Claude Code marketplace named `entwining-claude-marketplace`. Each mod is a plugin under `plugins/<mod>/`, listed in `.claude-plugin/marketplace.json`, with its own `README.md`, `LICENSE`, and, where it has invariants beyond this file, an `AGENTS.md`. Read the mod's `AGENTS.md` before changing that mod.
 
 ## Layout
 

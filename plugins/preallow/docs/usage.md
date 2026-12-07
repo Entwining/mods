@@ -5,12 +5,12 @@ Requires Claude Code 2.1.326 or later.
 ## Install
 
 ```sh
-claude plugin install preallow --marketplace Entwining/mods
+claude plugin install preallow --marketplace Entwining/claude-marketplace
 ```
 
-This installs for your user. To pick a scope interactively, run `/plugin install preallow --marketplace Entwining/mods` in a Claude Code session.
+This installs for your user. To pick a scope interactively, run `/plugin install preallow --marketplace Entwining/claude-marketplace` in a Claude Code session.
 
-Claude Code does not update plugins from third-party marketplaces by default. In `/plugin`, select `entwining-mods` on the Marketplaces tab and choose **Enable auto-update**, or run `claude plugin update preallow@entwining-mods` manually. Start a new session after installing or updating.
+Claude Code does not update plugins from third-party marketplaces by default. In `/plugin`, select `entwining-claude-marketplace` on the Marketplaces tab and choose **Enable auto-update**, or run `claude plugin update preallow@entwining-claude-marketplace` manually. Start a new session after installing or updating.
 
 ## What auto review allows
 

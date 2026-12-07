@@ -21,7 +21,7 @@ You can [choose the models and effort in `/config`](docs/usage.md#settings). A s
 ## Install
 
 ```sh
-claude plugin install preallow --marketplace Entwining/mods
+claude plugin install preallow --marketplace Entwining/claude-marketplace
 ```
 
 Start a new session after installing or updating. Third-party marketplace plugins require [enabling auto-update or updating manually](docs/usage.md#install).
