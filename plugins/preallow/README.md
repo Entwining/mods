@@ -4,7 +4,7 @@ preallow lets Claude Code auto mode run task steps its classifier blocks when au
 
 ## Review what the classifier blocks
 
-Claude Code's auto mode classifier decides each call first, and the calls it allows run as before. When it blocks a call or gives no verdict, auto review [applies one policy to every tool](docs/usage.md#what-auto-review-allows). It allows task steps that can be undone and irreversible effects you explicitly requested. Leaks, calls outside your task, and calls that violate your instructions keep the classifier's verdict.
+Calls Claude Code's auto mode classifier allows run as before. When it blocks a call or gives no verdict, auto review [applies one policy to every tool](docs/usage.md#what-auto-review-allows). It allows task steps that can be undone and irreversible effects you explicitly requested. Leaks, calls outside your task, and calls that violate your instructions keep the classifier's verdict.
 
 ## Keep native approval boundaries
 
