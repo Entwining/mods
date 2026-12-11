@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.17 - 2026-12-12
+
+- The docs no longer say the classifier decides each call first: some of Claude Code's own safety checks, such as a removal whose target is known only when it runs (`rm -rf "$(…)"`), put the call to you without the classifier, so auto review never sees it, and auto mode denies it when you do not answer in time. [What it leaves to native approval](docs/usage.md#what-it-leaves-to-native-approval) lists them and how `CLAUDE_CODE_DISABLE_DANGEROUS_RM_TIMEOUT=1`, set where Claude Code is launched, sends such removals to the classifier and so to auto review.
+
 ## 0.0.16 - 2026-12-01
 
 - The judge is now called auto review, in the docs, the `/config` titles (Review model, Review effort), and the log: a call auto review was asked about is logged as `reviewed`, where it was `judged`. What it allows and the settings' keys are unchanged.
