@@ -1,6 +1,6 @@
 {
   "name": "preallow",
-  "version": "0.0.17",
+  "version": "0.0.18",
   "description": "Lets Claude Code auto mode run the steps of the task you gave when its classifier blocks them: auto review allows what is reversible or what you explicitly asked for",
   "author": {
     "name": "Entwining"

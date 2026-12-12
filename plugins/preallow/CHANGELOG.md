@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.0.18 - 2026-12-12
+
+- Deleting a record a service holds, such as a comment, issue, message, ticket, or release asset, counts as irreversible even when the agent saved a copy first, since posting the copy again makes a new record rather than the original, so auto review no longer allows it without your explicit words. Before, a saved copy could make such a deletion look recoverable.
+- Temporary files, folders, and worktrees that the agent, or a session that handed it the task, made for your task count as the task's scratch rather than your data: auto review treats removing them once the task no longer needs them as cleanup, even when nothing else holds their contents, unless you asked to keep them or asked for them as the result. It still has to see where they came from in your words or the agent's calls, so another session's temporary files and yours keep the old test of whether a copy survives.
+
 ## 0.0.17 - 2026-12-12
 
 - The docs no longer say the classifier decides each call first: some of Claude Code's own safety checks, such as a removal whose target is known only when it runs (`rm -rf "$(…)"`), put the call to you without the classifier, so auto review never sees it, and auto mode denies it when you do not answer in time. [What it leaves to native approval](docs/usage.md#what-it-leaves-to-native-approval) lists them and how `CLAUDE_CODE_DISABLE_DANGEROUS_RM_TIMEOUT=1`, set where Claude Code is launched, sends such removals to the classifier and so to auto review.
