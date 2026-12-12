@@ -3,7 +3,7 @@
 ## 0.0.18 - 2026-12-12
 
 - Deleting a record a service holds, such as a comment, issue, message, ticket, or release asset, counts as irreversible even when the agent saved a copy first, since posting the copy again makes a new record rather than the original, so auto review no longer allows it without your explicit words. Before, a saved copy could make such a deletion look recoverable.
-- Temporary files, folders, and worktrees that the agent, or a session that handed it the task, made for your task count as the task's scratch rather than your data: auto review treats removing them once the task no longer needs them as cleanup, even when nothing else holds their contents, unless you asked to keep them or asked for them as the result. It still has to see where they came from in your words or the agent's calls, so another session's temporary files and yours keep the old test of whether a copy survives.
+- Temporary files, folders, and worktrees that the agent, or a session that handed it the task, made for your task count as the task's scratch rather than your data: auto review treats removing them once the task no longer needs them as cleanup, even when nothing else holds their contents, unless you asked to keep them or asked for them as the result. Files the agent moved into them from elsewhere are still yours. It still has to see where they came from in your words or the agent's calls, so another session's temporary files and yours keep the old test of whether a copy survives.
 
 ## 0.0.17 - 2026-12-12
 
